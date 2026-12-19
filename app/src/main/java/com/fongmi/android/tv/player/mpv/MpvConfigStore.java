@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.player.mpv;
 
+import com.fongmi.android.tv.BuildConfig;
+
 import android.text.TextUtils;
 
 import com.fongmi.android.tv.App;
@@ -136,6 +138,7 @@ public final class MpvConfigStore {
     }
 
     public static boolean hasGpuVideoProcessing() {
+        if (!BuildConfig.MOBILE_FEATURES) return false;
         migrateManagedScripts();
         File[] scripts = scriptLibraryDir().listFiles(file -> file.isFile() && isUserScriptName(file.getName()));
         if (scripts != null && scripts.length > 0) return true;
@@ -147,6 +150,7 @@ public final class MpvConfigStore {
     }
 
     public static String getOptionValue(String name) {
+        if (!BuildConfig.MOBILE_FEATURES) return "";
         if (TextUtils.isEmpty(name)) return "";
         try {
             return findOptionValue(readText(configFile()), name);
@@ -198,6 +202,7 @@ public final class MpvConfigStore {
     }
 
     public static void ensureReady() {
+        if (!BuildConfig.MOBILE_FEATURES) return;
         migrateManagedScripts();
         File file = configFile();
         if (!file.isFile() || file.length() == 0) {
@@ -1039,6 +1044,7 @@ public final class MpvConfigStore {
     }
 
     public static synchronized List<CustomButton> customButtons() {
+        if (!BuildConfig.MOBILE_FEATURES) return List.of();
         File file = customButtonsFile();
         if (!file.isFile()) return new ArrayList<>();
         try {

@@ -1,23 +1,20 @@
 package com.fongmi.android.tv.server;
 
+import com.fongmi.android.tv.BuildConfig;
+
 import com.fongmi.android.tv.api.config.LiveConfig;
 import com.fongmi.android.tv.bean.Device;
 import com.fongmi.android.tv.server.impl.Process;
-import com.fongmi.android.tv.server.process.Action;
+import com.fongmi.android.tv.PlatformServices;
 import com.fongmi.android.tv.server.process.Cache;
 import com.fongmi.android.tv.server.process.DebugLogs;
 import com.fongmi.android.tv.server.process.DriveCheck;
 import com.fongmi.android.tv.server.process.Local;
 import com.fongmi.android.tv.server.process.M3u8;
-import com.fongmi.android.tv.server.process.Manage;
 import com.fongmi.android.tv.server.process.Media;
 import com.fongmi.android.tv.server.process.Parse;
-import com.fongmi.android.tv.server.process.PlaybackHistoryApi;
-import com.fongmi.android.tv.server.process.PlaybackProgressApi;
-import com.fongmi.android.tv.server.process.PlaybackRecordApi;
 import com.fongmi.android.tv.server.process.Proxy;
 import com.fongmi.android.tv.server.process.CatMessage;
-import com.fongmi.android.tv.server.process.RemoteTrustSetup;
 import com.fongmi.android.tv.server.process.SpiderApi;
 import com.fongmi.android.tv.server.process.VodApi;
 import com.fongmi.android.tv.server.process.WebResourceGateway;
@@ -45,21 +42,16 @@ public class Nano extends NanoHTTPD {
 
     private void addProcess() {
         process = new ArrayList<>();
-        process.add(new Action());
+        PlatformServices.addRoutes(process);
         process.add(new Cache());
         process.add(new DebugLogs());
         process.add(new DriveCheck());
         process.add(new Local());
         process.add(new M3u8());
-        process.add(new Manage());
         process.add(new Media());
         process.add(new Parse());
-        process.add(new PlaybackProgressApi());
-        process.add(new PlaybackHistoryApi());
-        process.add(new PlaybackRecordApi());
         process.add(new Proxy());
         process.add(new CatMessage());
-        process.add(new RemoteTrustSetup());
         process.add(new SpiderApi());
         process.add(new VodApi());
         process.add(new WebResourceGateway());
@@ -90,7 +82,7 @@ public class Nano extends NanoHTTPD {
         if (url.startsWith("/tvbus")) return ok(LiveConfig.getResp());
         if (url.startsWith("/device")) return ok(Device.get().toString());
         // 实验室模板从外部目录下载脚本；未放置离线包时退回内置版本，不覆盖用户脚本。
-        if ("/file/WebHTV/EnvFiles/T4Proxy.js".equals(url)
+        if (BuildConfig.MOBILE_FEATURES && "/file/WebHTV/EnvFiles/T4Proxy.js".equals(url)
                 && !com.github.catvod.utils.Path.local(url.substring(5)).isFile()) {
             return getAssets("VodPlus/EnvFiles/T4Proxy.js");
         }

@@ -9,9 +9,6 @@
     <string name="home_push">Push</string>
     <string name="home_cast">Cast</string>
     <string name="home_setting">Setting</string>
-    <string name="home_custom_csp">Site injection</string>
-    <string name="home_custom_csp_on">Site injection: On</string>
-    <string name="home_custom_csp_off">Site injection: Off</string>
     <string name="control_speed">Speed</string>
     <string name="control_scale">Scale</string>
     <string name="control_episode_column">Long title columns</string>
@@ -48,4 +45,17 @@
     <string name="dialog_delete_record">Delete all records?</string>
     <string name="dialog_delete_history">All history records will be removed.</string>
     <string name="filter_reset">Filters cleared</string>
+    <string-array name="select_home_menu_key">
+        <item>Select dialog</item>
+        <item>Change site</item>
+        <item>Change config</item>
+        <item>Live page</item>
+        <item>History page</item>
+        <item>Search page</item>
+        <item>Push page</item>
+        <item>Cast page</item>
+        <item>Keep page</item>
+        <item>Setting page</item>
+        <item>Following page</item>
+    </string-array>
 </resources>

@@ -1,6 +1,10 @@
 package com.fongmi.android.tv.playback;
 
+import com.fongmi.android.tv.BuildConfig;
+
 import androidx.annotation.Nullable;
+
+import com.fongmi.android.tv.PlatformServices;
 import androidx.media3.common.Player;
 
 import com.fongmi.android.tv.bean.History;
@@ -18,13 +22,11 @@ public final class PlaybackEventCollector {
 
     private static final PlaybackEventCollector INSTANCE = new PlaybackEventCollector();
 
-    private final PlaybackWebhookSender sender;
     private String activeSignature;
     private boolean started;
     private boolean lastPlaying;
 
     private PlaybackEventCollector() {
-        this.sender = new PlaybackWebhookSender();
     }
 
     public static PlaybackEventCollector get() {
@@ -41,49 +43,57 @@ public final class PlaybackEventCollector {
 
     public synchronized void onProgress(@Nullable History history, @Nullable PlayerManager player) {
         updateHistory(history);
+        if (!BuildConfig.MOBILE_FEATURES) return;
         PlaybackRecord record = snapshot(history, player, PROGRESS);
         if (record == null || player == null || !player.isPlaying()) return;
         if (!started) startIfNeeded(record, history);
-        sender.scheduleProgress(record);
+        PlatformServices.EXTENSIONS.scheduleProgress(record);
     }
 
     public synchronized void onPlaybackStateChanged(@Nullable PlayerManager player, int state) {
+        if (!BuildConfig.MOBILE_FEATURES) return;
         History history = current(player);
         PlaybackRecord record = snapshot(history, player, "");
         if (record == null) return;
         if (state == Player.STATE_READY && player != null && player.isPlaying()) {
             startIfNeeded(record, history);
-            sender.scheduleProgress(record.withEvent(PROGRESS));
+            PlatformServices.EXTENSIONS.scheduleProgress(record.withEvent(PROGRESS));
         } else if (state == Player.STATE_ENDED) {
-            if (started) sender.sendFinalThen(record, ENDED);
+            if (started) PlatformServices.EXTENSIONS.sendFinalThen(record, ENDED);
             resetStarted();
         }
     }
 
     public synchronized void onIsPlayingChanged(@Nullable PlayerManager player, boolean isPlaying) {
+        if (!BuildConfig.MOBILE_FEATURES) return;
         History history = current(player);
         PlaybackRecord record = snapshot(history, player, "");
         if (record == null) return;
         if (isPlaying) {
             if (!started) startIfNeeded(record, history);
-            else if (!lastPlaying) sender.sendImmediate(record.withEvent(RESUME));
-            sender.scheduleProgress(record.withEvent(PROGRESS));
+            else if (!lastPlaying) PlatformServices.EXTENSIONS.sendImmediate(record.withEvent(RESUME));
+            PlatformServices.EXTENSIONS.scheduleProgress(record.withEvent(PROGRESS));
         } else if (started && lastPlaying && player != null && player.getPlaybackState() == Player.STATE_READY) {
-            sender.sendFinalThen(record, PAUSE);
+            PlatformServices.EXTENSIONS.sendFinalThen(record, PAUSE);
         }
         lastPlaying = isPlaying;
     }
 
     public synchronized void onStop(@Nullable PlayerManager player) {
+        if (!BuildConfig.MOBILE_FEATURES) {
+            PlaybackRuntime.clearSession();
+            return;
+        }
         History history = current(player);
         PlaybackRecord record = snapshot(history, player, "");
-        if (record != null && started) sender.sendFinalThen(record, STOP);
+        if (record != null && started) PlatformServices.EXTENSIONS.sendFinalThen(record, STOP);
         resetStarted();
     }
 
     public void onHistoryDeleted(PlaybackProgressDeleteInput input, int cid) {
+        if (!BuildConfig.MOBILE_FEATURES) return;
         if (input == null) return;
-        sender.sendImmediate(PlaybackRecord.deleted(input, cid));
+        PlatformServices.EXTENSIONS.sendImmediate(PlaybackRecord.deleted(input, cid));
     }
 
     private void startIfNeeded(PlaybackRecord record, History history) {
@@ -92,10 +102,10 @@ public final class PlaybackEventCollector {
             activeSignature = signature;
             started = false;
             lastPlaying = false;
-            sender.cancelAllProgress();
+            PlatformServices.EXTENSIONS.cancelAllProgress();
         }
         if (started) return;
-        sender.sendImmediate(record.withEvent(START));
+        PlatformServices.EXTENSIONS.sendImmediate(record.withEvent(START));
         started = true;
         lastPlaying = true;
     }
@@ -119,7 +129,7 @@ public final class PlaybackEventCollector {
         started = false;
         lastPlaying = false;
         activeSignature = "";
-        sender.cancelAllProgress();
+        PlatformServices.EXTENSIONS.cancelAllProgress();
         PlaybackRuntime.clearSession();
     }
 

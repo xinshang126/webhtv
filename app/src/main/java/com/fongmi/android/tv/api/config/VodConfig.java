@@ -1,5 +1,6 @@
 package com.fongmi.android.tv.api.config;
 
+
 import android.text.TextUtils;
 
 import androidx.appcompat.app.AlertDialog;
@@ -22,17 +23,16 @@ import com.fongmi.android.tv.bean.TmdbConfig;
 import com.fongmi.android.tv.event.ConfigEvent;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.impl.Callback;
-import com.fongmi.android.tv.setting.CustomCspSetting;
+import com.fongmi.android.tv.PlatformServices;
 import com.fongmi.android.tv.setting.InterfaceFailoverPolicy;
 import com.fongmi.android.tv.setting.InterfaceFailoverState;
-import com.fongmi.android.tv.setting.InterfaceOrderStore;
 import com.fongmi.android.tv.setting.GroupRuleConfig;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.theme.WebHtvAlertDialogBuilder;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.UrlUtil;
-import com.fongmi.android.tv.web.ext.WebHomeExtensionRegistry;
+import com.fongmi.android.tv.web.ext.WebHomeExtensions;
 import com.github.catvod.bean.Doh;
 import com.github.catvod.bean.Header;
 import com.github.catvod.bean.Proxy;
@@ -42,10 +42,8 @@ import com.google.gson.JsonObject;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -145,7 +143,7 @@ public class VodConfig extends BaseConfig {
         rules = null;
         hlsRules = null;
         parses = null;
-        WebHomeExtensionRegistry.get().setGlobalSources(null, "");
+        WebHomeExtensions.current().setGlobalSources(null, "");
         BaseLoader.get().clear(reason);
         RuleConfig.get().invalidate();
         HlsRuleConfig.invalidate();
@@ -287,13 +285,13 @@ public class VodConfig extends BaseConfig {
     }
 
     private void parseConfig(Config config, JsonObject object) {
-        CustomCspSetting.inject(object);
+        PlatformServices.EXTENSIONS.extendConfig(object);
         initList(object);
         initLive(config, object);
         initWall(config, object);
         initSite(config, object);
         initParse(config, object);
-        WebHomeExtensionRegistry.get().setGlobalSources(object.get("webHomeExtensions"), config.getUrl());
+        WebHomeExtensions.current().setGlobalSources(object.get("webHomeExtensions"), config.getUrl());
         config.setLogo(Json.safeString(object, "logo"));
         config.setNotice(Json.safeString(object, "notice"));
         config.setDanmaku(Json.safeString(object, "danmaku"));
@@ -583,8 +581,8 @@ public class VodConfig extends BaseConfig {
         setSites(Json.safeListElement(object, "sites").stream().map(e -> Site.objectFrom(e, spider)).distinct().collect(Collectors.toCollection(ArrayList::new)));
         Map<String, Site> items = Site.findAll().stream().collect(Collectors.toMap(Site::getKey, Function.identity()));
         getSites().forEach(site -> site.sync(items.get(site.getKey())));
-        CustomCspSetting.Result custom = CustomCspSetting.inject(getSites());
-        Site home = !custom.home().isEmpty() ? custom.home() : getSites().stream().filter(item -> item.getKey().equals(config.getHome())).findFirst().orElse(getSites().isEmpty() ? new Site() : getSites().get(0));
+        Site customHome = PlatformServices.EXTENSIONS.extendSites(getSites());
+        Site home = !customHome.isEmpty() ? customHome : getSites().stream().filter(item -> item.getKey().equals(config.getHome())).findFirst().orElse(getSites().isEmpty() ? new Site() : getSites().get(0));
         setHome(config, home, false);
     }
 

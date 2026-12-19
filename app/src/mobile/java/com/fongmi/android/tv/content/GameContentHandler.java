@@ -93,7 +93,25 @@ public class GameContentHandler implements ContentHandler {
         return isWebUrl(url) ? obj : null;
     }
 
-    static boolean isWebUrl(String url) {
+    public static boolean handleBrowserAction(Activity activity, String actionJson) {
+        // 实验室：自包含 browser 动作卡（vod_id 直接携带 type:browser + url，如 小游戏.js、
+        // 资源管理.py 的游戏大厅/书签卡）本地直接执行，不经 spider.action() 回传——
+        // JS 爬虫未实现 action()，回传只会得到 null（表现为「动作无响应」）。
+        JsonObject self = GameContentHandler.browserAction(actionJson);
+        if (self != null) {
+            String url = ActionCardHelper.normalizeUrl(GameContentHandler.urlOf(self));
+            if (!GameContentHandler.isWebUrl(url)) {
+                Toast.makeText(activity, "网页地址无效", Toast.LENGTH_SHORT).show();
+                return true;
+            }
+            GameWebActivity.start(activity, url, GameContentHandler.titleOf(self, ""),
+                    null, GameContentHandler.headersOf(self));
+            return true;
+        }
+        return false;
+    }
+
+    public static boolean isWebUrl(String url) {
         if (TextUtils.isEmpty(url)) return false;
         String value = url.trim().toLowerCase(Locale.ROOT);
         return value.startsWith("http://") || value.startsWith("https://");

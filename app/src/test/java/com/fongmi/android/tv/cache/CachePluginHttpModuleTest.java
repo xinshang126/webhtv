@@ -4,7 +4,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import com.fongmi.android.tv.plugin.PluginHttpCache;
 
 import org.junit.Test;
 
@@ -37,7 +36,7 @@ public class CachePluginHttpModuleTest {
         assertEquals(CacheCleanability.SAFE_NOW, module.cleanability());
         assertEquals(CacheEvictionPolicy.AGE_BASED, module.evictionPolicy());
         assertEquals(1, module.roots().size());
-        assertEquals(new File(cache, PluginHttpCache.DIRECTORY).getCanonicalPath(),
+        assertEquals(new File(cache, CacheModuleRegistry.PLUGIN_HTTP_DIR).getCanonicalPath(),
                 module.roots().get(0).root().getCanonicalPath());
         assertTrue("the whole directory is the module", module.roots().get(0).recursive());
         assertEquals(List.of(), CacheModuleRegistry.validate(cache, modules));
@@ -52,7 +51,7 @@ public class CachePluginHttpModuleTest {
     @Test
     public void moduleMeasuresItsOwnEntriesAndTemporaryCleanupLeavesThemAlone() throws Exception {
         File cache = cacheDir("plugin-http-measure");
-        File directory = new File(new File(cache, PluginHttpCache.DIRECTORY), "douban.comments");
+        File directory = new File(new File(cache, CacheModuleRegistry.PLUGIN_HTTP_DIR), "douban.comments");
         assertTrue(directory.mkdirs() || directory.isDirectory());
         String name = "9f2c1b".repeat(10) + "abcd";
         File payload = new File(directory, name);

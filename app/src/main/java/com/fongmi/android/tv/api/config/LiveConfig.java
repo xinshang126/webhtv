@@ -17,7 +17,7 @@ import com.fongmi.android.tv.bean.Rule;
 import com.fongmi.android.tv.db.AppDatabase;
 import com.fongmi.android.tv.event.ConfigEvent;
 import com.fongmi.android.tv.impl.Callback;
-import com.fongmi.android.tv.setting.CustomCspSetting;
+import com.fongmi.android.tv.PlatformServices;
 import com.fongmi.android.tv.setting.LiveSetting;
 import com.fongmi.android.tv.utils.UrlUtil;
 import com.github.catvod.bean.Header;
@@ -192,7 +192,7 @@ public class LiveConfig extends BaseConfig {
     }
 
     private void parseConfig(Config config, JsonObject object) {
-        CustomCspSetting.inject(object);
+        PlatformServices.EXTENSIONS.extendConfig(object);
         initList(object);
         initLive(config, object);
     }
@@ -218,7 +218,7 @@ public class LiveConfig extends BaseConfig {
     }
 
     private void finishLive(Config config, String spider) {
-        CustomCspSetting.inject(getLives(), spider);
+        PlatformServices.EXTENSIONS.extendLive(getLives(), spider);
         getLives().removeIf(Live::isEmpty);
         // 旧版本曾把简繁转换后的名字写进主键，历史行因此按“译文名”落库；这里按归一后的名字兜一次，
         // 让已经在繁体态保存过收藏/屏蔽/上次频道的用户在升级后仍能匹配上，而不是静默丢失。

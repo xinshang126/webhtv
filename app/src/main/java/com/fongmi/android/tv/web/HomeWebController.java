@@ -44,7 +44,7 @@ import com.fongmi.android.tv.utils.UrlUtil;
 import com.fongmi.android.tv.utils.Util;
 import com.fongmi.android.tv.utils.WebViewUtil;
 import com.fongmi.android.tv.web.ext.WebHomeExtension;
-import com.fongmi.android.tv.web.ext.WebHomeExtensionRegistry;
+import com.fongmi.android.tv.web.ext.WebHomeExtensions;
 import com.google.common.net.HttpHeaders;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonArray;
@@ -1412,7 +1412,7 @@ public class HomeWebController {
         }
         extensionReloadRequested = false;
         lastExtensionReloadAt = now;
-        WebHomeExtensionRegistry.get().refresh(current, () -> {
+        WebHomeExtensions.current().refresh(current, () -> {
             Site latest = pageHost.site();
             if (latest == null || !current.getKey().equals(latest.getKey())) return;
             registerDocumentStartScripts();
@@ -1872,7 +1872,7 @@ public class HomeWebController {
 
     private void prepareExtensions(Site site) {
         String key = site.getKey();
-        WebHomeExtensionRegistry.get().prepare(site, () -> {
+        WebHomeExtensions.current().prepare(site, () -> {
             Site current = pageHost.site();
             if (current == null || !key.equals(current.getKey())) return;
             registerDocumentStartScripts();
@@ -1912,7 +1912,7 @@ public class HomeWebController {
 
     private String documentStartScript(Site site) {
         StringBuilder script = new StringBuilder();
-        for (WebHomeExtension extension : WebHomeExtensionRegistry.get().get(site.getKey())) {
+        for (WebHomeExtension extension : WebHomeExtensions.current().get(site.getKey())) {
             if (!WebHomeExtension.RUN_AT_START.equals(extension.getRunAt())) continue;
             if (script.length() == 0) script.append(getSdk());
             script.append('\n').append(extension.script(site.getKey()));
@@ -1926,10 +1926,10 @@ public class HomeWebController {
         WebHomeTarget target = page.target();
         if (target == null || !target.injectsSiteExtensions() || site == null || TextUtils.isEmpty(documentStartKey)
                 || !documentStartKey.equals(site.getKey())) return;
-        for (WebHomeExtension extension : WebHomeExtensionRegistry.get().get(site.getKey())) {
+        for (WebHomeExtension extension : WebHomeExtensions.current().get(site.getKey())) {
             if (!WebHomeExtension.RUN_AT_START.equals(extension.getRunAt())) continue;
             injectedExtensions.add(extension.getId());
-            WebHomeExtensionRegistry.get().recordInject(extension, site.getKey(), WebHomeExtension.RUN_AT_START);
+            WebHomeExtensions.current().recordInject(extension, site.getKey(), WebHomeExtension.RUN_AT_START);
         }
     }
 
@@ -1946,12 +1946,12 @@ public class HomeWebController {
         Site site = page.site();
         WebHomeTarget target = page.target();
         if (target == null || !target.injectsSiteExtensions() || !sdkReady || site == null || !isVisible()) return;
-        for (WebHomeExtension extension : WebHomeExtensionRegistry.get().get(site.getKey())) {
+        for (WebHomeExtension extension : WebHomeExtensions.current().get(site.getKey())) {
             if (!extension.shouldInjectAt(runAt)) continue;
             if (!injectedExtensions.add(extension.getId())) continue;
             if (WebHomeExtension.RUN_AT_START.equals(extension.getRunAt())) SpiderDebug.log("webhome-ext", "document-start downgraded id=%s site=%s", extension.getId(), site.getKey());
             SpiderDebug.log("webhome-ext", "inject id=%s runAt=%s target=%s site=%s", extension.getId(), extension.getRunAt(), runAt, site.getKey());
-            WebHomeExtensionRegistry.get().recordInject(extension, site.getKey(), runAt);
+            WebHomeExtensions.current().recordInject(extension, site.getKey(), runAt);
             if (debugTools) dispatchDebugConsole("EXT", "inject id=" + extension.getId() + " runAt=" + extension.getRunAt() + " target=" + runAt);
             webView.evaluateJavascript(extension.script(site.getKey()), null);
         }

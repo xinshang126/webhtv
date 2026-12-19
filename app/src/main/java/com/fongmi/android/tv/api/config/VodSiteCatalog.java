@@ -9,7 +9,7 @@ import com.fongmi.android.tv.bean.Rule;
 import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.db.AppDatabase;
 import com.fongmi.android.tv.playback.PlaybackConfigIdentity;
-import com.fongmi.android.tv.setting.CustomCspSetting;
+import com.fongmi.android.tv.PlatformServices;
 import com.fongmi.android.tv.utils.UrlUtil;
 import com.github.catvod.bean.Doh;
 import com.github.catvod.utils.Json;
@@ -224,7 +224,7 @@ public final class VodSiteCatalog {
      */
     public static Catalog catalogOf(JsonObject object, String namespace) {
         if (object == null) throw new IllegalArgumentException("配置为空");
-        CustomCspSetting.inject(object);
+        PlatformServices.EXTENSIONS.extendConfig(object);
         String spider = Json.safeString(object, "spider");
         List<Site> sites = new ArrayList<>();
         for (JsonElement element : Json.safeListElement(object, "sites")) {
@@ -238,7 +238,7 @@ public final class VodSiteCatalog {
         Map<String, Site> known = new HashMap<>();
         for (Site site : Site.findAll()) known.put(site.getKey(), site);
         for (Site site : sites) site.sync(known.get(site.getKey()));
-        CustomCspSetting.inject(sites);
+        PlatformServices.EXTENSIONS.extendSites(sites);
         // 打标记放在两处合并之后：自定义 CSP 站源也是这份桥接清单的一部分，必须一起带上命名空间。
         if (!isBlank(namespace)) for (Site site : sites) site.setNamespace(namespace);
         return new Catalog(sites, dohOf(object), rulesOf(object), Json.safeListString(object, "flags"));

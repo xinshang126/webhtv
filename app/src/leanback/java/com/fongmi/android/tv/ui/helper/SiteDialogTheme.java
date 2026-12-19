@@ -31,22 +31,13 @@ public final class SiteDialogTheme {
 
     public static void applySiteItem(View root, TextView text, MaterialCheckBox check) {
         ThemeTokens tokens = ThemeController.current();
-        if (root != null) root.setBackground(siteItem(root.getContext(), tokens));
+        if (root != null) root.setBackground(siteItem(root.getContext()));
         if (text != null) text.setTextColor(textColors(tokens));
-        if (check != null) check.setButtonTintList(checkColors(tokens));
+        if (check != null) check.setButtonTintList(checkColors());
     }
 
     public static void updateSiteText(TextView text, boolean focused, boolean selected) {
-        if (text == null) return;
-        ThemeTokens tokens = ThemeController.current();
-        text.setTextColor(focused ? tokens.colorOnPrimary() : selected ? tokens.colorPrimary() : tokens.colorOnSurface());
-    }
-
-    public static void applyGroup(TextView button) {
-        if (button == null) return;
-        ThemeTokens tokens = ThemeController.current();
-        button.setTextColor(textColors(tokens));
-        button.setBackground(groupButton(button.getContext(), tokens));
+        if (text != null) text.setTextColor(selected ? 0xFFFFEB3B : 0xFFFFFFFF);
     }
 
     public static void applyAction(ImageView action) {
@@ -69,21 +60,10 @@ public final class SiteDialogTheme {
         return result;
     }
 
-    private static StateListDrawable siteItem(Context context, ThemeTokens tokens) {
+    private static StateListDrawable siteItem(Context context) {
         StateListDrawable result = new StateListDrawable();
-        result.addState(new int[]{android.R.attr.state_focused}, rounded(context, tokens.colorPrimary(), tokens.colorOnPrimary(), 12, 2));
-        result.addState(new int[]{android.R.attr.state_selected}, rounded(context, tokens.colorPrimaryContainer(), tokens.colorPrimary(), 12, 2));
-        // 常态填充必须是比面板高一层的容器色：面板用 colorSurfaceContainer，
-        // 卡片若也用同一色，卡片边界在面板上完全消失（只剩文字）。
-        result.addState(new int[]{}, rounded(context, tokens.colorSurfaceContainerHigh(), tokens.colorOutlineVariant(), 12, 1));
-        return result;
-    }
-
-    private static StateListDrawable groupButton(Context context, ThemeTokens tokens) {
-        StateListDrawable result = new StateListDrawable();
-        result.addState(new int[]{android.R.attr.state_focused}, rounded(context, tokens.colorPrimary(), tokens.colorOnPrimary(), 20, 2));
-        result.addState(new int[]{android.R.attr.state_selected}, rounded(context, tokens.colorPrimaryContainer(), tokens.colorPrimary(), 20, 2));
-        result.addState(new int[]{}, rounded(context, tokens.colorSurface(), tokens.colorOutline(), 20, 1));
+        result.addState(new int[]{android.R.attr.state_focused}, rounded(context, 0xFF2196F3, 0, 4, 0));
+        result.addState(new int[]{}, rounded(context, 0xFF757575, 0, 4, 0));
         return result;
     }
 
@@ -105,14 +85,10 @@ public final class SiteDialogTheme {
                 new int[]{tokens.colorOnPrimary(), tokens.colorPrimary(), tokens.colorOnSurface()});
     }
 
-    private static ColorStateList checkColors(ThemeTokens tokens) {
+    private static ColorStateList checkColors() {
         return new ColorStateList(
-                new int[][]{
-                        {android.R.attr.state_focused},
-                        {android.R.attr.state_checked},
-                        {},
-                },
-                new int[]{tokens.colorOnPrimary(), tokens.colorPrimary(), tokens.colorOnSurfaceVariant()});
+                new int[][]{{android.R.attr.state_checked}, {}},
+                new int[]{0xFFFFEB3B, 0xFFFFFFFF});
     }
 
     private static ColorStateList actionColors(ThemeTokens tokens) {

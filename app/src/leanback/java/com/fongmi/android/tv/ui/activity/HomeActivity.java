@@ -58,7 +58,6 @@ import com.fongmi.android.tv.service.DLNARendererService;
 import com.fongmi.android.tv.service.PlaybackService;
 import com.fongmi.android.tv.setting.AutoBackupPolicy;
 import com.fongmi.android.tv.setting.AppBranding;
-import com.fongmi.android.tv.setting.CustomCspSetting;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.theme.WebHtvAlertDialogBuilder;
 import com.fongmi.android.tv.ui.adapter.BaseDiffCallback;
@@ -68,7 +67,6 @@ import com.fongmi.android.tv.ui.helper.TouchOptimizationHelper;
 import com.fongmi.android.tv.ui.custom.CustomRowPresenter;
 import com.fongmi.android.tv.ui.custom.CustomSelector;
 import com.fongmi.android.tv.ui.custom.CustomTitleView;
-import com.fongmi.android.tv.ui.dialog.CustomCspDialog;
 import com.fongmi.android.tv.ui.dialog.HistoryDialog;
 import com.fongmi.android.tv.ui.dialog.ExitConfirmDialog;
 import com.fongmi.android.tv.ui.dialog.HomeMenuDialog;
@@ -88,7 +86,6 @@ import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.PermissionUtil;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.UrlUtil;
-import com.fongmi.android.tv.utils.Util;
 import com.fongmi.android.tv.web.HomeWebController;
 import com.fongmi.android.tv.web.WebHomeTarget;
 
@@ -520,9 +517,8 @@ public class HomeActivity extends BaseActivity implements ExitConfirmDialog.List
      * 已保存状态上抛 {@code IllegalStateException: Can not perform this action after
      * onSaveInstanceState} 并崩溃（见 docs/CRASH-FRAGMENT-STATE-20261022.md）。
      *
-     * <p>判定条件与文件内既有的 4 处守卫（{@code switchType}、
-     * {@code focusCategoryButton}、{@code showCategoryContent}、
-     * {@code openCustomCsp}）保持一致。
+     * <p>判定条件与文件内既有的守卫（{@code switchType}、
+     * {@code focusCategoryButton}、{@code showCategoryContent}）保持一致。
      */
     private boolean canCommitFragmentTransaction() {
         return !isFinishing() && !isDestroyed() && !getSupportFragmentManager().isStateSaved();
@@ -1210,15 +1206,6 @@ public class HomeActivity extends BaseActivity implements ExitConfirmDialog.List
         else if (item.getResId() == R.string.home_setting) SettingActivity.start(this);
         else if (item.getResId() == R.string.home_cast) PushActivity.start(this, 3);
         else if (item.getResId() == R.string.home_history_button) HistoryActivity.start(this);
-        else if (item.getResId() == R.string.home_custom_csp) openCustomCsp();
-    }
-
-    private void openCustomCsp() {
-        PermissionUtil.requestFile(this, granted -> {
-            if (isFinishing() || isDestroyed() || getSupportFragmentManager().isStateSaved()) return;
-            if (granted) CustomCspDialog.show(this, this::setFunc);
-            else Notify.show(R.string.setting_custom_csp_permission_required);
-        });
     }
 
     @Override
@@ -1280,8 +1267,10 @@ public class HomeActivity extends BaseActivity implements ExitConfirmDialog.List
     @Override
     public void onItemClick(Class item) {
         mTypeSelectionFromTouch = false;
-        if (item.isHome()) showHomeContent();
-        else if (isCurrentCategory(item)) updateFilter(item);
+        if (item.isHome()) {
+            mBinding.typeRecycler.removeCallbacks(mTypeSwitch);
+            showDialog();
+        } else if (isCurrentCategory(item)) updateFilter(item);
         else {
             mBinding.typeRecycler.removeCallbacks(mTypeSwitch);
             showCategoryContent(item, true);
@@ -1349,7 +1338,7 @@ public class HomeActivity extends BaseActivity implements ExitConfirmDialog.List
     }
 
     /**
-     * 执行 select_home_menu_key 中某一项对应的动作，下标 1..11（0 是「选项弹窗」自身，不会走到这里）。
+     * 执行 select_home_menu_key 中某一项对应的动作，下标 1..10（0 是「选项弹窗」自身，不会走到这里）。
      */
     @Override
     public void onHomeMenuItem(int index) {
@@ -1364,7 +1353,6 @@ public class HomeActivity extends BaseActivity implements ExitConfirmDialog.List
             case 8 -> KeepActivity.start(this);
             case 9 -> SettingActivity.start(this);
             case 10 -> FollowingActivity.start(this, null);
-            case 11 -> openCustomCsp();
         }
     }
 

@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.setting;
 
+import com.fongmi.android.tv.BuildConfig;
+
 import android.text.TextUtils;
 
 import com.fongmi.android.tv.App;
@@ -49,6 +51,7 @@ public final class SiteNameStore {
     }
 
     public static synchronized void put(Site site, String name) {
+        if (!BuildConfig.MOBILE_FEATURES) return;
         if (site == null || TextUtils.isEmpty(site.getKey())) return;
         String config = configKey();
         if (TextUtils.isEmpty(config)) return;
@@ -72,6 +75,7 @@ public final class SiteNameStore {
     }
 
     public static List<String> getGroups(Site site) {
+        if (!BuildConfig.MOBILE_FEATURES) return List.of();
         if (site == null) return List.of();
         return SiteNameRules.groups(site.getName(), get(site));
     }
@@ -92,6 +96,7 @@ public final class SiteNameStore {
     }
 
     private static synchronized Map<String, Map<String, String>> load() {
+        if (!BuildConfig.MOBILE_FEATURES) return new java.util.LinkedHashMap<>();
         String json = Prefers.getString(KEY, "{}");
         if (cachedValue != null && TextUtils.equals(cachedJson, json)) return cachedValue;
         try {

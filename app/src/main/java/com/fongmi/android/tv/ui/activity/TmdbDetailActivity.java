@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.ui.activity;
 
+import com.fongmi.android.tv.BuildConfig;
+
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.ComponentName;
@@ -144,7 +146,6 @@ import com.fongmi.android.tv.model.SiteViewModel;
 import com.fongmi.android.tv.setting.DanmakuSetting;
 import com.fongmi.android.tv.setting.PlayerButtonSetting;
 import com.fongmi.android.tv.setting.SiteHealthStore;
-import com.fongmi.android.tv.setting.MultiThreadProxySetting;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.setting.TmdbSitePolicy;
@@ -176,7 +177,6 @@ import com.fongmi.android.tv.ui.dialog.PlaybackSpeedDialog;
 import com.fongmi.android.tv.ui.dialog.CodecCapabilityDialog;
 import com.fongmi.android.tv.ui.dialog.DanmakuDialog;
 import com.fongmi.android.tv.ui.dialog.DisplayDialog;
-import com.fongmi.android.tv.ui.dialog.MultiThreadProxyDialog;
 import com.fongmi.android.tv.ui.dialog.PlayerKernelDialog;
 import com.fongmi.android.tv.ui.dialog.SubtitleDialog;
 import com.fongmi.android.tv.ui.dialog.SubtitleManualSearchDialog;
@@ -235,8 +235,7 @@ import com.fongmi.android.tv.utils.Clock;
 import com.fongmi.android.tv.utils.FileChooser;
 import com.fongmi.android.tv.player.lut.LutPreset;
 import com.fongmi.android.tv.player.lut.LutStore;
-import com.fongmi.android.tv.plugin.PluginController;
-import com.fongmi.android.tv.plugin.PluginHostEvents;
+import com.fongmi.android.tv.PlatformServices;
 import com.fongmi.android.tv.plugin.PluginSurface;
 import com.fongmi.android.tv.web.WebHomeInlineVodStore;
 import com.google.android.flexbox.FlexboxLayout;
@@ -256,7 +255,6 @@ import com.google.common.util.concurrent.ListenableFuture;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
@@ -841,7 +839,7 @@ public class TmdbDetailActivity extends PlaybackActivity implements TrackDialog.
         matchedTmdbDetail = null;
         // 换源/换片会在同一个 Activity 里清空身份：不跟着撤回，插件在这段空窗里点开会读到上一部剧。
         try {
-            com.fongmi.android.tv.plugin.PluginEpisodeContext.clear(getClass().getSimpleName());
+            PlatformServices.EXTENSIONS.clearEpisode(getClass().getSimpleName());
         } catch (Throwable ignored) {
         }
         cachedEpisodeInfo = null;
@@ -1233,6 +1231,7 @@ public class TmdbDetailActivity extends PlaybackActivity implements TrackDialog.
     }
 
     private void initInlineLutLaunchers() {
+        if (!BuildConfig.MOBILE_FEATURES) return;
         inlineLutDir = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
             if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null || result.getData().getData() == null) return;
             LutStore.setUserDir(result.getData().getData(), result.getData().getFlags());
@@ -1478,7 +1477,7 @@ public class TmdbDetailActivity extends PlaybackActivity implements TrackDialog.
         setupInlineControlFocus();
         setupInlineFocusNavigation();
         binding.playerAdFeedback.setOnClickListener(guarded(this::onInlineAdFeedback));
-        binding.playerMultiThreadProxy.setOnClickListener(guarded(this::showInlineMultiThreadProxy));
+        if (BuildConfig.MOBILE_FEATURES) binding.playerMultiThreadProxy.setOnClickListener(guarded(this::showInlineMultiThreadProxy));
         binding.playerSearch.setOnClickListener(view -> openInlineSourceSearch());
         binding.playerSearch.setOnLongClickListener(view -> openGlobalSourceSearch());
         inlinePlayerUi.bindInlineActions();
@@ -1518,9 +1517,9 @@ public class TmdbDetailActivity extends PlaybackActivity implements TrackDialog.
         detailActionView(R.id.player, View.class).setOnLongClickListener(view -> showInlinePlayerChoice());
         detailActionView(R.id.decode, View.class).setOnClickListener(guarded(this::toggleInlineDecode));
         detailActionView(R.id.playParams, View.class).setOnClickListener(guarded(this::toggleInlinePlayParams));
-        detailActionView(R.id.multiThreadProxy, View.class).setOnClickListener(guarded(this::showInlineMultiThreadProxy));
+        if (BuildConfig.MOBILE_FEATURES) detailActionView(R.id.multiThreadProxy, View.class).setOnClickListener(guarded(this::showInlineMultiThreadProxy));
         detailActionView(R.id.codecCapability, View.class).setOnClickListener(guarded(this::showInlineCodecCapability));
-        detailActionView(R.id.lut, View.class).setOnClickListener(guarded(this::onInlineLut));
+        if (BuildConfig.MOBILE_FEATURES) detailActionView(R.id.lut, View.class).setOnClickListener(guarded(this::onInlineLut));
         detailActionView(R.id.speed, View.class).setOnClickListener(guarded(this::changeInlineSpeed));
         detailActionView(R.id.speed, View.class).setOnLongClickListener(view -> resetInlineSpeed());
         detailActionView(R.id.scale, View.class).setOnClickListener(guarded(this::cycleInlineScale));
@@ -1558,6 +1557,7 @@ public class TmdbDetailActivity extends PlaybackActivity implements TrackDialog.
      * 虽然 MPV 已加载脚本桥接文件，却没有任何入口发送 script-message。
      */
     private void setupInlineCustomButtons() {
+        if (!BuildConfig.MOBILE_FEATURES) return;
         if (inlineCustomButtonsInitialized) return;
         inlineCustomButtonsInitialized = true;
         List<MpvConfigStore.CustomButton> buttons = MpvConfigStore.customButtons();
@@ -3485,9 +3485,7 @@ public class TmdbDetailActivity extends PlaybackActivity implements TrackDialog.
      */
     private void publishPluginEpisodeContext() {
         try {
-            com.fongmi.android.tv.plugin.PluginEpisodeContext.publish(
-                    getClass().getSimpleName(),
-                    com.fongmi.android.tv.plugin.PluginEpisodePayload.of(matchedTmdbItem, vod, null));
+            PlatformServices.EXTENSIONS.publishEpisode(getClass().getSimpleName(), matchedTmdbItem, vod);
         } catch (Throwable ignored) {
             // 插件上下文是可选增强：任何异常都不许影响详情页。
         }
@@ -8465,7 +8463,7 @@ public class TmdbDetailActivity extends PlaybackActivity implements TrackDialog.
         binding.playerChapter.setVisibility(View.GONE); // 始终隐藏信息按钮
         binding.playerRepeat.setSelected(hasPlayer && player().isRepeatOne());
         binding.playerPlayParams.setSelected(hasPlayer && inlineOsd != null && inlineOsd.isDiagnosticsVisible());
-        binding.playerMultiThreadProxy.setSelected(MultiThreadProxySetting.get().enabled());
+        binding.playerMultiThreadProxy.setSelected(PlatformServices.EXTENSIONS.proxyEnabled());
         setInlineFullscreenIcon();
         updateMobileInlineButtons(playing, hasPlayer, episodeCount, hasTitle);
         applyInlinePlayerButtonSettings();
@@ -8679,7 +8677,7 @@ public class TmdbDetailActivity extends PlaybackActivity implements TrackDialog.
         detailActionView(R.id.chapter, View.class).setVisibility(hasTitle ? View.VISIBLE : View.GONE);
         detailActionView(R.id.actionQuality, View.class).setVisibility(inlineQuality ? View.VISIBLE : View.GONE);
         detailActionView(R.id.repeat, View.class).setSelected(hasPlayer && player().isRepeatOne());
-        detailActionView(R.id.multiThreadProxy, View.class).setSelected(MultiThreadProxySetting.get().enabled());
+        detailActionView(R.id.multiThreadProxy, View.class).setSelected(PlatformServices.EXTENSIONS.proxyEnabled());
         hideMobileFusionPlayerActionDock();
         action.setVisibility(inlineFullscreen && !locked ? View.VISIBLE : View.GONE);
         inlineControlController.updateDanmakuState();
@@ -9157,8 +9155,9 @@ public class TmdbDetailActivity extends PlaybackActivity implements TrackDialog.
     }
 
     private void showInlineMultiThreadProxy() {
+        if (!BuildConfig.MOBILE_FEATURES) return;
         if (service() == null || player() == null || player().isEmpty()) return;
-        MultiThreadProxyDialog.show(this, player().getUrl(), this::onInlineMultiThreadProxySaved);
+        PlatformServices.EXTENSIONS.showProxy(this, player().getUrl(), this::onInlineMultiThreadProxySaved);
     }
 
     private void onInlineMultiThreadProxySaved(boolean applyNow) {
@@ -9184,6 +9183,7 @@ public class TmdbDetailActivity extends PlaybackActivity implements TrackDialog.
     }
 
     private void onInlineLut() {
+        if (!BuildConfig.MOBILE_FEATURES) return;
         if (service() == null || player().isEmpty()) {
             Notify.show("播放器未就绪");
             return;
@@ -10594,13 +10594,13 @@ public class TmdbDetailActivity extends PlaybackActivity implements TrackDialog.
      */
     private void refreshPluginEntrances() {
         try {
-            PluginController.get().refreshRender(this);
+            PlatformServices.EXTENSIONS.refreshRender(this);
         } catch (Throwable ignored) {
             // 插件入口是可选增强：重算失败不该影响播放页。
         }
         if (Util.isLeanback()) return;
         try {
-            PluginHostEvents.playbackFullscreen(this, isImmersive());
+            PlatformServices.EXTENSIONS.playbackFullscreen(this, isImmersive());
         } catch (Throwable ignored) {
             // 事件是可选增强：广播失败同样不该影响播放页。
         }

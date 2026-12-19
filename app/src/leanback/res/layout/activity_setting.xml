@@ -372,7 +372,7 @@
                 android:focusable="true"
                 android:focusableInTouchMode="true"
                 android:nextFocusLeft="@id/tmdb"
-                android:nextFocusRight="@id/ai"
+                android:nextFocusRight="@id/tmdb"
                 android:nextFocusUp="@id/subtitle"
                 android:nextFocusDown="@id/appearance"
                 android:orientation="horizontal">
@@ -381,30 +381,6 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/setting_tmdb"
-                    android:textColor="?attr/webhtvColorOnWallpaper"
-                    android:textSize="18sp" />
-
-            </androidx.appcompat.widget.LinearLayoutCompat>
-
-            <androidx.appcompat.widget.LinearLayoutCompat
-                android:id="@+id/ai"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="0dp"
-                android:layout_weight="1"
-                android:background="@drawable/selector_item"
-                android:focusable="true"
-                android:focusableInTouchMode="true"
-                android:nextFocusLeft="@id/tmdb"
-                android:nextFocusRight="@id/ai"
-                android:nextFocusUp="@id/subtitle"
-                android:nextFocusDown="@id/personal"
-                android:orientation="horizontal">
-
-                <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/setting_ai"
                     android:textColor="?attr/webhtvColorOnWallpaper"
                     android:textSize="18sp" />
 
@@ -485,7 +461,7 @@
                 android:focusableInTouchMode="true"
                 android:nextFocusLeft="@id/appearance"
                 android:nextFocusRight="@id/personal"
-                android:nextFocusUp="@id/ai"
+                android:nextFocusUp="@id/tmdb"
                 android:nextFocusDown="@id/doh"
                 android:orientation="horizontal">
 
@@ -624,7 +600,7 @@
                 android:nextFocusLeft="@id/backup"
                 android:nextFocusRight="@id/restore"
                 android:nextFocusUp="@id/doh"
-                android:nextFocusDown="@id/version"
+                android:nextFocusDown="@id/cache"
                 android:orientation="horizontal">
 
                 <com.google.android.material.textview.MaterialTextView
@@ -654,7 +630,7 @@
                 android:focusable="true"
                 android:focusableInTouchMode="true"
                 android:nextFocusLeft="@id/cache"
-                android:nextFocusRight="@id/version"
+                android:nextFocusRight="@id/cache"
                 android:nextFocusUp="@id/backup"
                 android:nextFocusDown="@id/cache"
                 android:orientation="horizontal">
@@ -684,13 +660,6 @@
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="0dp"
                 android:layout_weight="1"
-                android:background="@drawable/selector_item"
-                android:focusable="true"
-                android:focusableInTouchMode="true"
-                android:nextFocusLeft="@id/cache"
-                android:nextFocusRight="@id/version"
-                android:nextFocusUp="@id/restore"
-                android:nextFocusDown="@id/version"
                 android:orientation="horizontal">
 
                 <com.google.android.material.textview.MaterialTextView

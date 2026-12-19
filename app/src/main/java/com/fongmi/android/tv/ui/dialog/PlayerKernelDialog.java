@@ -45,7 +45,7 @@ public final class PlayerKernelDialog {
         ChoiceDialog.showSingleNoCancel(fragment, R.string.player_kernel, items, PlayerSetting.kernelRank(current), which -> notifySelected(kernel.length, current, which, listener, external));
     }
 
-    /** 内核标签，按 EXO → IJK → MPV → 系统 的优先级顺序排列。 */
+    /** 内核标签，按当前构建变体的内核优先级排列。 */
     public static String[] kernels(Resources resources) {
         return PlayerSetting.orderKernels(resources.getStringArray(R.array.select_player_kernel));
     }

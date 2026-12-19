@@ -31,7 +31,6 @@ import androidx.appcompat.widget.LinearLayoutCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 import androidx.leanback.widget.OnChildViewHolderSelectedListener;
-import androidx.leanback.widget.VerticalGridView;
 import androidx.lifecycle.Observer;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.media3.common.C;
@@ -39,7 +38,6 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Player;
 import androidx.media3.common.VideoSize;
-import androidx.media3.mpvplayer.MpvPlayer;
 import androidx.media3.ui.PlayerView;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -94,8 +92,6 @@ import com.fongmi.android.tv.player.PlaybackExperimentPolicy;
 import com.fongmi.android.tv.player.PlaybackResourceClassifier;
 import com.fongmi.android.tv.player.PlayerHelper;
 import com.fongmi.android.tv.player.PlayerManager;
-import com.fongmi.android.tv.player.lut.LutPreset;
-import com.fongmi.android.tv.player.lut.LutStore;
 import com.fongmi.android.tv.service.AiAdDetectionService;
 import com.fongmi.android.tv.service.PlaybackService;
 import com.fongmi.android.tv.service.IntroSkipService;
@@ -103,7 +99,6 @@ import com.fongmi.android.tv.service.OmdbService;
 import com.fongmi.android.tv.service.PersonalRecommendationService;
 import com.fongmi.android.tv.setting.DanmakuSetting;
 import com.fongmi.android.tv.setting.PlayerButtonSetting;
-import com.fongmi.android.tv.setting.MultiThreadProxySetting;
 import com.fongmi.android.tv.setting.PlaybackExperimentSetting;
 import com.fongmi.android.tv.setting.PreloadSetting;
 import com.fongmi.android.tv.setting.PlayerSetting;
@@ -140,10 +135,8 @@ import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
 import com.fongmi.android.tv.ui.dialog.CodecCapabilityDialog;
 import com.fongmi.android.tv.ui.dialog.PlaybackSpeedDialog;
 import com.fongmi.android.tv.ui.dialog.ContentDialog;
-import com.fongmi.android.tv.ui.dialog.AdRuleEditDialog;
 import com.fongmi.android.tv.ui.dialog.DanmakuDialog;
 import com.fongmi.android.tv.ui.dialog.EpisodeListDialog;
-import com.fongmi.android.tv.ui.dialog.MultiThreadProxyDialog;
 import com.fongmi.android.tv.ui.dialog.QuickSearchDialog;
 import com.fongmi.android.tv.ui.dialog.SubtitleDialog;
 import com.fongmi.android.tv.ui.dialog.SubtitleManualSearchDialog;
@@ -247,8 +240,6 @@ import com.fongmi.android.tv.player.lyrics.LyricsLine;
 import com.fongmi.android.tv.player.lyrics.LyricsRequest;
 import com.fongmi.android.tv.player.lyrics.LyricsRepository;
 import com.fongmi.android.tv.player.lyrics.LyricsResult;
-import com.fongmi.android.tv.player.lut.LutSetting;
-import com.fongmi.android.tv.player.mpv.MpvConfigStore;
 import com.fongmi.android.tv.setting.LyricsSetting;
 import com.fongmi.android.tv.ui.custom.FlagSelectionListener;
 import com.fongmi.android.tv.ui.custom.AudioPlayerBackgroundDrawable;
@@ -264,7 +255,6 @@ import com.fongmi.android.tv.ui.dialog.TimerDialog;
 import com.fongmi.android.tv.utils.Traffic;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 
@@ -407,9 +397,6 @@ private boolean runtimeSourceOnly;
     private Map<String, View> mActionButtons;
     private boolean mProgrammaticFlagSwitch;
     private boolean mDeferFlagSwitchPlayback;
-    private final List<View> mCustomActionViews = new ArrayList<>();
-    private HorizontalScrollView mCustomPortraitButtons;
-    private LinearLayout mCustomPortraitButtonRow;
     private QuickSearchDialog mQuickSearchDialog;
     private VodPlayerUiController mPlayerUi;
     private PlayerOsdController mOsd;
@@ -654,46 +641,9 @@ private boolean runtimeSourceOnly;
     private long playerStartTime;
     private long pendingResumeSeekMs = C.TIME_UNSET;
     private boolean tmdbHistoryResumePending;
-    private boolean pendingLutImport;
     private boolean playerKernelSwitchRefreshing;
     private int playerKernelSwitchRequestId;
     private int mPendingPlayerKernel = PlayerSetting.NONE;
-    private MpvPlayer mDiscMenuPlayer;
-    private final Runnable mDiscMenuStateListener = this::updateDiscMenuButton;
-    private MpvPlayer mCustomButtonPlayer;
-    private final Runnable mCustomButtonStateListener = this::updateCustomButtonStates;
-
-    private final ActivityResultLauncher<Intent> mLutDir = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
-        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null || result.getData().getData() == null) return;
-        LutStore.setUserDir(result.getData().getData(), result.getData().getFlags());
-        Notify.show(R.string.lut_directory_selected);
-        mBinding.lutQuick.refreshList();
-        if (pendingLutImport) {
-            pendingLutImport = false;
-            chooseLutFile();
-        }
-    });
-
-    private final ActivityResultLauncher<Intent> mLutFile = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
-        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null || result.getData().getData() == null) return;
-        String path = FileChooser.getPathFromUri(result.getData().getData());
-        if (TextUtils.isEmpty(path)) {
-            Notify.show(R.string.lut_import_failed);
-            return;
-        }
-        Task.execute(() -> {
-            try {
-                LutPreset preset = LutStore.importFile(path);
-                App.post(() -> {
-                    Notify.show(R.string.lut_imported);
-                    mBinding.lutQuick.selectImported(preset, player(), mBinding.exo, this::onLutChanged);
-                });
-            } catch (Exception e) {
-                if (SpiderDebug.isEnabled()) SpiderDebug.log("lut", "import failed path=%s error=%s", path, e.getMessage());
-                App.post(() -> Notify.show(Notify.getError(R.string.lut_import_failed, e)));
-            }
-        });
-    });
     private final ActivityResultLauncher<Intent> mKaraokeTrackFile = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
         if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null || result.getData().getData() == null || service() == null) return;
         String path = FileChooser.getPathFromUri(result.getData().getData());
@@ -961,7 +911,6 @@ private boolean runtimeSourceOnly;
         if (activity == null || origin == null) return;
         activity.startActivity(originHistoryIntent(activity, origin));
     }
-
 
     public static void startFromHistory(Activity activity, History item) {
         if (shouldOpenLegacyTmdbDetail(item.getSiteKey(), item.getVodId(), false)) {
@@ -1653,7 +1602,6 @@ private boolean runtimeSourceOnly;
         applyPendingPlayerKernel();
         setPlayerKernel();
         setDecode();
-        setLut();
         // C111: setViewModel() runs on the initView tick, but the adapters (mFlagAdapter/mQualityAdapter/...)
         // are only created by stage 1-recycler. A retained ViewModel replays its last Result into
         // mPendingDetail/mPendingPlayer the moment the service connects, and detail/player results then
@@ -1856,7 +1804,6 @@ private boolean runtimeSourceOnly;
         mBinding.episodeFileName.setOnKeyListener((view, keyCode, event) -> onEpisodeHeaderToolKey(view, keyCode, event));
         mBinding.control.action.scale.setOnClickListener(guarded(this::onScale));
         mBinding.control.action.actionQuality.setOnClickListener(guarded(this::onQuality));
-        mBinding.control.action.lut.setOnClickListener(guarded(this::onLut));
         mBinding.control.action.speed.setOnClickListener(guarded(this::onSpeed));
         mBinding.control.action.reset.setOnClickListener(guarded(this::onReset));
         // 错误层的重试复用控制层同一条「重做本次播放」动作：onReset() 会按用户的「重置」
@@ -1868,7 +1815,6 @@ private boolean runtimeSourceOnly;
         mBinding.control.action.player.setOnLongClickListener(view -> onPlayerKernelLong());
         mBinding.control.action.decode.setOnClickListener(guarded(this::onDecode));
         mBinding.control.action.playParams.setOnClickListener(guarded(this::onPlayParams));
-        mBinding.control.action.multiThreadProxy.setOnClickListener(guarded(this::onMultiThreadProxy));
         mBinding.control.action.panDiagnostic.setOnClickListener(guarded(this::onPanDiagnostic));
         mBinding.control.action.codecCapability.setOnClickListener(guarded(this::onCodecCapability));
         mBinding.control.action.ending.setOnClickListener(guarded(this::onEnding));
@@ -1884,15 +1830,6 @@ private boolean runtimeSourceOnly;
         mBinding.control.action.danmaku.setOnLongClickListener(view -> onDanmakuToggle());
         mBinding.control.action.adFeedback.setOnClickListener(view -> onAdFeedback());
         mBinding.control.action.opening.setOnClickListener(guarded(this::onOpening));
-        mBinding.control.action.discMenu.setOnClickListener(view -> {
-            hideControl();
-            openDiscMenu();
-        });
-        mBinding.control.action.discMenu.setOnLongClickListener(view -> {
-            hideControl();
-            showDiscMenuControls();
-            return true;
-        });
         if (mBinding.control.action.immersiveAudio != null) mBinding.control.action.immersiveAudio.setOnClickListener(view -> toggleImmersiveAudioMode());
         if (mBinding.control.action.cast != null) mBinding.control.action.cast.setOnClickListener(view -> onCast());
         if (mBinding.control.action.timer != null) mBinding.control.action.timer.setOnClickListener(view -> onTimer());
@@ -1988,13 +1925,11 @@ private boolean runtimeSourceOnly;
         addActionButton(PlayerButtonSetting.PLAYER, mBinding.control.action.player);
         addActionButton(PlayerButtonSetting.DECODE, mBinding.control.action.decode);
         addActionButton(PlayerButtonSetting.PLAY_PARAMS, mBinding.control.action.playParams);
-        addActionButton(PlayerButtonSetting.MULTI_THREAD_PROXY, mBinding.control.action.multiThreadProxy);
         addActionButton(PlayerButtonSetting.PAN_DIAGNOSTIC, mBinding.control.action.panDiagnostic);
         addActionButton(PlayerButtonSetting.CODEC_CAPABILITY, mBinding.control.action.codecCapability);
         addActionButton(PlayerButtonSetting.SPEED, mBinding.control.action.speed);
         addActionButton(PlayerButtonSetting.SCALE, mBinding.control.action.scale);
         addActionButton(PlayerButtonSetting.QUALITY, mBinding.control.action.actionQuality);
-        addActionButton(PlayerButtonSetting.LUT, mBinding.control.action.lut);
         addActionButton(PlayerButtonSetting.KARAOKE, mBinding.control.action.karaoke);
         addActionButton(PlayerButtonSetting.IMMERSIVE_AUDIO, mBinding.control.action.immersiveAudio);
         addActionButton(PlayerButtonSetting.TEXT, mBinding.control.action.text);
@@ -2009,9 +1944,7 @@ private boolean runtimeSourceOnly;
         addActionButton(PlayerButtonSetting.TIMER, mBinding.control.action.timer);
         addActionButton(PlayerButtonSetting.REPEAT, mBinding.control.action.repeat);
         PlayerButtonSetting.applyOrder(mBinding.control.action.container, mActionButtons);
-        setupCustomActionButtons();
         updatePanDiagnosticAction();
-        updateDiscMenuButton();
     }
 
     private void addActionButton(String id, View view) {
@@ -2167,93 +2100,10 @@ private boolean runtimeSourceOnly;
         setPlayerButton();
     }
 
-    private void setupCustomActionButtons() {
-        ensureCustomButtonContainers();
-        for (View view : mCustomActionViews) {
-            ViewParent parent = view.getParent();
-            if (parent instanceof ViewGroup) ((ViewGroup) parent).removeView(view);
-        }
-        mCustomActionViews.clear();
-        mCustomPortraitButtonRow.removeAllViews();
-        List<MpvConfigStore.CustomButton> buttons = MpvConfigStore.customButtons();
-        for (int index = 0; index < buttons.size(); index++) {
-            MpvConfigStore.CustomButton button = buttons.get(index);
-            if (!button.isButtonVisible()) continue;
-            TextView view = new TextView(this);
-            view.setTextSize(13);
-            view.setTextColor(Color.WHITE);
-            view.setGravity(Gravity.CENTER);
-            view.setMinHeight(ResUtil.dp2px(40));
-            view.setMinWidth(ResUtil.dp2px(56));
-            view.setPadding(ResUtil.dp2px(10), ResUtil.dp2px(4), ResUtil.dp2px(10), ResUtil.dp2px(4));
-            view.setBackgroundResource(R.drawable.selector_control_sheet_button);
-            view.setText(button.title);
-            view.setSingleLine(true);
-            view.setMaxWidth(ResUtil.dp2px(144));
-            view.setEllipsize(TextUtils.TruncateAt.END);
-            view.setContentDescription(button.title);
-            view.setTag(button.id);
-            view.setOnClickListener(item -> {
-                player().sendMpvCustomButton(button.id, false);
-                setR1Callback();
-            });
-            view.setOnLongClickListener(item -> {
-                player().sendMpvCustomButton(button.id, true);
-                setR1Callback();
-                return true;
-            });
-            view.setFocusable(true);
-            view.setFocusableInTouchMode(true);
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ResUtil.dp2px(40));
-            params.setMargins(ResUtil.dp2px(4), ResUtil.dp2px(2), ResUtil.dp2px(4), ResUtil.dp2px(2));
-            mCustomPortraitButtonRow.addView(view, params);
-            mCustomActionViews.add(view);
-        }
-        updateCustomButtonVisibility();
-    }
-
-    private void updateCustomButtonStates() {
-        MpvPlayer mpv = service() != null && isOwner()
-                && player().getPlayer() instanceof MpvPlayer active ? active : null;
-        if (mCustomButtonPlayer != mpv) {
-            if (mCustomButtonPlayer != null) mCustomButtonPlayer.removeCustomButtonStateListener(mCustomButtonStateListener);
-            mCustomButtonPlayer = mpv;
-            if (mpv != null) mpv.addCustomButtonStateListener(mCustomButtonStateListener);
-        }
-        for (View view : mCustomActionViews) {
-            view.setSelected(mpv != null && mpv.isCustomButtonActive((String) view.getTag()));
-        }
-    }
-
-    private void ensureCustomButtonContainers() {
-        if (mCustomPortraitButtons != null) return;
-        mCustomPortraitButtons = new HorizontalScrollView(this);
-        mCustomPortraitButtons.setHorizontalScrollBarEnabled(false);
-        mCustomPortraitButtons.setFillViewport(false);
-        mCustomPortraitButtons.setClipToPadding(false);
-        mCustomPortraitButtons.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        mCustomPortraitButtonRow = new LinearLayout(this);
-        mCustomPortraitButtonRow.setGravity(Gravity.CENTER_VERTICAL);
-        mCustomPortraitButtonRow.setOrientation(LinearLayout.HORIZONTAL);
-        mCustomPortraitButtonRow.setClipChildren(false);
-        mCustomPortraitButtons.addView(mCustomPortraitButtonRow, new HorizontalScrollView.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        params.setMargins(0, 0, 0, ResUtil.dp2px(8));
-        ((ViewGroup) mBinding.control.getRoot()).addView(mCustomPortraitButtons, 0, params);
-    }
-
-    private void updateCustomButtonVisibility() {
-        updateCustomButtonStates();
-        boolean visible = service() != null && player().isMpv() && isVisible(mBinding.control.getRoot());
-        if (mCustomPortraitButtons != null) mCustomPortraitButtons.setVisibility(visible ? View.VISIBLE : View.GONE);
-    }
-
     private void applyActionButtonVisibility() {
-        updateCustomButtonVisibility();
         PlayerButtonSetting.apply(mBinding.control.action.cast, PlayerButtonSetting.CAST, !isFullscreen());
         updateImmersiveAudioAction();
         updatePanDiagnosticAction();
-        updateDiscMenuButton();
         if (mActionButtons != null) PlayerButtonSetting.applyVisibility(mActionButtons);
     }
 
@@ -2264,20 +2114,6 @@ private boolean runtimeSourceOnly;
 
     private void setPlayerButton() {
         mBinding.control.action.player.setText(service() == null ? ResUtil.getStringArray(R.array.select_player)[PlayerSetting.getActivePlayer()] : player().getPlayerText());
-    }
-
-    private void updateDiscMenuButton() {
-        updateCustomButtonStates();
-        MpvPlayer mpv = service() != null && isOwner()
-                && player().getPlayer() instanceof MpvPlayer active ? active : null;
-        if (mDiscMenuPlayer != mpv) {
-            if (mDiscMenuPlayer != null) mDiscMenuPlayer.removeDiscMenuStateListener(mDiscMenuStateListener);
-            mDiscMenuPlayer = mpv;
-            if (mpv != null) mpv.addDiscMenuStateListener(mDiscMenuStateListener);
-        }
-        boolean available = mpv != null && mpv.isDiscMenuAvailable();
-        if (!available && mBinding.control.action.discMenu.hasFocus()) mBinding.control.action.playParams.requestFocus();
-        mBinding.control.action.discMenu.setVisibility(available ? View.VISIBLE : View.GONE);
     }
 
     private boolean canRunPanDiagnostic() {
@@ -2384,14 +2220,6 @@ private boolean runtimeSourceOnly;
         applyResizeMode(scale);
         mBinding.exo.post(() -> applyResizeMode(scale));
         mBinding.control.action.scale.setText(ResUtil.getStringArray(R.array.select_scale)[scale]);
-    }
-
-    private void setLut() {
-        mBinding.control.action.lut.setText(player().getLutText());
-    }
-
-    private void onLutChanged() {
-        setLut();
     }
 
     private void setViewModel() {
@@ -2656,7 +2484,6 @@ private boolean runtimeSourceOnly;
         prepareFastTmdbPlaybackHistory(item, flag, episode);
         SpiderDebug.log("video-flow", "fast tmdb playback start cost=%dms key=%s flag=%s episode=%s url=%s", System.currentTimeMillis() - start, getKey(), flag.getFlag(), episode.getName(), episode.getUrl());
         // 快播路径不经过 getPlayer：不在这里补发，插件第一次点击就会读到上一集的上下文。
-        publishPluginEpisodeContext(episode);
         beginPlayerContentRequest(getKey(), flag.getFlag(), episode.getUrl());
         mPlaybackFlagKey = playbackFlagKey(flag);
         mViewModel.playerContent(getKey(), flag.getFlag(), episode.getUrl(), applyHistoryPlayerKernel());
@@ -3491,7 +3318,6 @@ private boolean runtimeSourceOnly;
         invalidateAutoDanmaku();
         mPendingPlayer = null;
         cancelKeySeek();
-        publishPluginEpisodeContext(episode);
         mBinding.widget.title.setText(getPlaybackControlTitle(episode));
         playerStartTime = System.currentTimeMillis();
         beginPlayHealth();
@@ -3519,49 +3345,6 @@ private boolean runtimeSourceOnly;
         mBinding.widget.title.setSelected(true);
         updateHistory(episode);
         showProgress();
-    }
-
-    /**
-     * 把当前集的剧集身份交给插件通道。
-     *
-     * <p>挂在起播的唯一收口而不是各个点击处：初次进入、点集、自动连播、切线路与阅读器
-     * 换章最后都汇到这一个方法，只有在这里注入才不会有某条路径漏发。上下文是可选增强，
-     * 任何异常都不许影响播放，所以整段吞掉。
-     */
-    private void publishPluginEpisodeContext(Episode episode) {
-        try {
-            com.fongmi.android.tv.bean.TmdbItem item = getMatchedTmdbItem();
-            if (item == null) item = getTmdbItem();
-            com.google.gson.JsonObject context = com.fongmi.android.tv.plugin.PluginEpisodePayload.of(item, mVod, episode);
-            com.fongmi.android.tv.plugin.PluginEpisodeContext.publish(getClass().getSimpleName(), context);
-            // episode.changed 与上下文槽共用同一个 of() 结果：插件若从事件读到 A、点击时从槽里读到 B，
-            // 表现就是"评论串台"，而这类错在日志里没有任何痕迹。这里传的是 JsonObject，
-            // 序列化发生在 helper 内部的 hasSubscribers 短路之后，因此无订阅者时这一行确实零行为。
-            com.fongmi.android.tv.plugin.PluginHostEvents.episodeChanged(this, context);
-        } catch (Throwable ignored) {
-            // 插件上下文是可选增强：拿不到就当没有，绝不影响播放。
-        }
-    }
-
-    /**
-     * 回到本页时重新认领剧集上下文。
-     *
-     * <p>{@code PluginEpisodeContext} 是全局单槽：播放页发布后本页的快照就被覆盖了，而
-     * 返回本页不会触发任何起播路径。不在这里补发，用户走过一次「本页 → 别的页 → 返回」
-     * 之后，插件 chip 读到的永远是 {@code null}（名字不匹配即 null）——这是永久缺口，
-     * 不是一次竞态。
-     *
-     * <p>拿不到当前集时直接返回，不发布：{@code publish(name, null)} 的语义是「清除」，
-     * 一次没有数据的回归发布会把原本正确的快照擦掉，比不发布更糟。
-     */
-    private void republishPluginEpisodeContext() {
-        try {
-            Episode episode = getEpisode();
-            if (episode == null) return;
-            publishPluginEpisodeContext(episode);
-        } catch (Throwable ignored) {
-            // 插件上下文是可选增强：任何异常都不许影响播放页回归。
-        }
     }
 
     private void setPlayer(Result result) {
@@ -3686,7 +3469,7 @@ private boolean runtimeSourceOnly;
         if (!PlaybackExperimentSetting.isAllowed(PlaybackExperimentPolicy.Action.EXO_SHORT_DRAMA_QUEUE)) return false;
         if (!isShortDramaSource() || service() == null || player() == null || !player().isExo()
                 || !player().supportsPlaylistQueue() || !PreloadSetting.isPreload(PlayerSetting.EXO)) return false;
-        if (MultiThreadProxySetting.get().enabled() || player().isRepeatOne() || mHistory == null
+        if (player().isRepeatOne() || mHistory == null
                 || mHistory.getOpening() > 0 || mHistory.getEnding() > 0
                 || pendingResumeSeekMs != C.TIME_UNSET || tmdbHistoryResumePending
                 || isAudioOnly() || shouldUseImmersiveAudio()) return false;
@@ -3949,7 +3732,6 @@ private boolean runtimeSourceOnly;
         mShortDramaEndedFallbackScheduled = true;
         App.post(mShortDramaEndedFallback, 1_500L);
     }
-
 
     private void invalidatePlayerContent() {
         playerContentGeneration++;
@@ -4902,7 +4684,6 @@ private boolean runtimeSourceOnly;
         return false;
     }
 
-
     private boolean onEpisodeKey(KeyEvent event) {
         if (!KeyUtil.isActionUp(event) && !KeyUtil.isActionDown(event)) return false;
         if (KeyUtil.isActionUp(event)) {
@@ -5323,16 +5104,6 @@ private boolean runtimeSourceOnly;
         mBinding.control.action.repeat.setSelected(player().isRepeatOne());
     }
 
-    private void onMultiThreadProxy() {
-        MultiThreadProxyDialog.show(this, player().getUrl(), this::onMultiThreadProxySaved);
-    }
-
-    private void onMultiThreadProxySaved(boolean applyNow) {
-        invalidateShortDramaQueue("multi-thread-proxy");
-        setPlayParamsState();
-        if (applyNow && player() != null && !player().isEmpty()) player().reloadCurrentMediaItem();
-    }
-
     private void onPlayParams() {
         if (mOsd == null) return;
         boolean visible = !mOsd.isDiagnosticsVisible();
@@ -5351,7 +5122,6 @@ private boolean runtimeSourceOnly;
 
     private void setPlayParamsState() {
         mBinding.control.action.playParams.setSelected(mOsd != null && mOsd.isDiagnosticsVisible());
-        mBinding.control.action.multiThreadProxy.setSelected(MultiThreadProxySetting.get().enabled());
     }
 
     @Override
@@ -5417,37 +5187,6 @@ private boolean runtimeSourceOnly;
         setScale(tag);
     }
 
-    private void onLut() {
-        mBinding.lutQuick.toggle(player(), mBinding.exo, this::onLutChanged, new com.fongmi.android.tv.ui.custom.LutQuickPanel.ImportCallback() {
-            @Override
-            public void onImportLut() {
-                onLutImport();
-            }
-
-            @Override
-            public void onSelectLutDir() {
-                onLutDir();
-            }
-        });
-        focusLutQuickIfVisible();
-    }
-
-    private void focusLutQuickIfVisible() {
-        mBinding.lutQuick.post(this::focusLutQuickContent);
-        mBinding.lutQuick.postDelayed(this::focusLutQuickContent, 220);
-        mBinding.lutQuick.postDelayed(this::focusLutQuickContent, 420);
-    }
-
-    private boolean focusLutQuickContent() {
-        if (!isVisible(mBinding.lutQuick)) return false;
-        View focus = getCurrentFocus();
-        RecyclerView recycler = findRecyclerView(mBinding.lutQuick);
-        if (focus != null && isChildOf(mBinding.lutQuick, focus) && focus != recycler) return true;
-        if (mBinding.lutQuick.focusSelectedEntry()) return true;
-        if (focusRecyclerItem(recycler)) return true;
-        return focusFirstChild(mBinding.lutQuick);
-    }
-
     private RecyclerView findRecyclerView(View view) {
         if (view instanceof RecyclerView recycler) return recycler;
         if (!(view instanceof ViewGroup group)) return null;
@@ -5510,29 +5249,6 @@ private boolean runtimeSourceOnly;
             view = next;
         }
         return false;
-    }
-
-    public void onLutImport() {
-        if (!LutStore.hasUserDir()) {
-            pendingLutImport = true;
-            chooseLutDir();
-            return;
-        }
-        chooseLutFile();
-    }
-
-    public void onLutDir() {
-        pendingLutImport = false;
-        chooseLutDir();
-    }
-
-
-    private void chooseLutFile() {
-        FileChooser.from(mLutFile).show("*/*", new String[]{"application/octet-stream", "text/*", "image/*", "*/*"});
-    }
-
-    private void chooseLutDir() {
-        FileChooser.from(mLutDir).showDirectory();
     }
 
     private void onSpeed() {
@@ -5994,7 +5710,6 @@ private boolean runtimeSourceOnly;
         showTopInfo();
         setPlayParamsState();
         mBinding.control.getRoot().setVisibility(View.VISIBLE);
-        updateCustomButtonVisibility();
         if (mOsd != null) mOsd.setControlsVisible(true);
         PlayerControlFocusHelper.ensureFocus(mBinding.control.getRoot(), view);
         setR1Callback();
@@ -6003,7 +5718,6 @@ private boolean runtimeSourceOnly;
     private void hideControl() {
         cancelKeySeek();
         mBinding.control.getRoot().setVisibility(View.GONE);
-        updateCustomButtonVisibility();
         if (mOsd != null) mOsd.setControlsVisible(false);
         if (player().isPlaying()) mBinding.widget.top.setVisibility(View.GONE);
         App.removeCallbacks(mR1);
@@ -6937,7 +6651,6 @@ private boolean runtimeSourceOnly;
         if (exit && isFinishing() && !isChangingConfigurations()) mOrigin.release();
     }
 
-
     // C101: creating PlayerManager + ExoPlayer inside PlaybackService.onCreate is a
     // multi-hundred-millisecond main-thread stall that freezes the loading spinner.
     // PlaybackActivity already ships this gate; waiting for the first frame lets the
@@ -6952,7 +6665,6 @@ private boolean runtimeSourceOnly;
         android.util.Log.d("VideoActivity", "onPrepare: setting Clock callback");
         setPlayerKernel();
         setDecode();
-        setLut();
         setPosition();
         setSpeed();
         mClock.setCallback(this);
@@ -7790,7 +7502,6 @@ private boolean runtimeSourceOnly;
             lastVisibleGrid = mBinding.tmdbRelatedVideos;
             if (!hasTmdbContent) hasTmdbContent = true;
         }
-
 
         // 主创团队
         java.util.List<com.fongmi.android.tv.bean.TmdbPerson> creators = mTmdbUIAdapter.getCreators();
@@ -8699,7 +8410,6 @@ private boolean runtimeSourceOnly;
         com.fongmi.android.tv.ui.dialog.PhotoViewerDialog.show(this, photos, selected, null);
     }
 
-
     private void onTmdbPosterClick(String url, int position) {
        if (TextUtils.isEmpty(url)) return;
         java.util.List<String> posters = mTmdbUIAdapter.getPosters();
@@ -9220,29 +8930,22 @@ private boolean runtimeSourceOnly;
     protected boolean dispatchDiscMenuKey(KeyEvent event) {
         // Let TV controls own DPAD/ENTER while visible, including the shared
         // PlaybackActivity dispatch performed by super.dispatchKeyEvent().
-        if (isVisible(mBinding.control.getRoot()) || isVisible(mBinding.lutQuick)) return false;
+        if (isVisible(mBinding.control.getRoot())) return false;
         return super.dispatchDiscMenuKey(event);
     }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (KeyUtil.isActionDown(event) && (!isFullscreen() || isVisible(mBinding.control.getRoot()) || isVisible(mBinding.lutQuick) || (!KeyUtil.isLeftKey(event) && !KeyUtil.isRightKey(event) && !KeyUtil.isBackKey(event)))) cancelKeySeek();
+        if (KeyUtil.isActionDown(event) && (!isFullscreen() || isVisible(mBinding.control.getRoot()) || (!KeyUtil.isLeftKey(event) && !KeyUtil.isRightKey(event) && !KeyUtil.isBackKey(event)))) cancelKeySeek();
         if (KeyUtil.isActionDown(event) && KeyUtil.isBackKey(event)) {
             boolean preview = isVisible(mBinding.widget.center);
             cancelKeySeek();
             if (preview) mBinding.widget.center.setVisibility(View.VISIBLE);
         }
-        if (dispatchDiscMenuKey(event)) {
-            cancelKeySeek();
-            return true;
-        }
-        if (KeyUtil.isActionUp(event) && KeyUtil.isBackKey(event) && mBinding.lutQuick.hideIfVisible()) return true;
         if (mKeyDown.isChangingSpeed() && KeyUtil.isActionUp(event) && KeyUtil.isUpKey(event)) {
             mKeyDown.releaseSpeed();
-            if (isVisible(mBinding.lutQuick)) return dispatchLutQuickKey(event);
             return true;
         }
-        if (isVisible(mBinding.lutQuick)) return dispatchLutQuickKey(event);
         if (isFullscreen() && KeyUtil.isMenuKey(event)) {
             cancelKeySeek();
             int menuKey = Setting.getFullscreenMenuKey();
@@ -9266,48 +8969,6 @@ private boolean runtimeSourceOnly;
         return super.dispatchKeyEvent(event);
     }
 
-    private boolean dispatchLutQuickKey(KeyEvent event) {
-        if (KeyUtil.isEnterKey(event)) return dispatchLutQuickEnter(event);
-        if (isLutQuickDirectionKey(event)) return dispatchLutQuickDirection(event);
-        if (KeyUtil.isActionDown(event)) focusLutQuickContent();
-        boolean handled = super.dispatchKeyEvent(event);
-        if (KeyUtil.isActionDown(event)) {
-            View focus = getCurrentFocus();
-            if (focus == null || !isChildOf(mBinding.lutQuick, focus)) focusLutQuickContent();
-        }
-        return true;
-    }
-
-    private boolean isLutQuickDirectionKey(KeyEvent event) {
-        return KeyUtil.isUpKey(event) || KeyUtil.isDownKey(event) || KeyUtil.isLeftKey(event) || KeyUtil.isRightKey(event);
-    }
-
-    private boolean dispatchLutQuickDirection(KeyEvent event) {
-        if (!KeyUtil.isActionDown(event)) return true;
-        RecyclerView recycler = findRecyclerView(mBinding.lutQuick);
-        View focus = getCurrentFocus();
-        if (recycler != null && (focus == recycler || isChildOf(recycler, focus)) && moveLutQuickRecycler(recycler, event)) return true;
-        if (focus == null || !isChildOf(mBinding.lutQuick, focus) || focus == recycler) {
-            focusLutQuickContent();
-            focus = getCurrentFocus();
-        }
-        if (focus != null && isChildOf(mBinding.lutQuick, focus) && moveLutQuickFocus(focus, event)) return true;
-        if (recycler != null && KeyUtil.isDownKey(event) && focusRecyclerItem(recycler)) return true;
-        focusLutQuickContent();
-        return true;
-    }
-
-    private boolean moveLutQuickRecycler(RecyclerView recycler, KeyEvent event) {
-        if (!KeyUtil.isUpKey(event) && !KeyUtil.isDownKey(event)) return false;
-        RecyclerView.Adapter<?> adapter = recycler.getAdapter();
-        if (adapter == null || adapter.getItemCount() <= 0) return false;
-        int current = getRecyclerFocusPosition(recycler);
-        if (current == RecyclerView.NO_POSITION) return mBinding.lutQuick.focusSelectedEntry();
-        int next = current + (KeyUtil.isDownKey(event) ? 1 : -1);
-        if (next < 0 || next >= adapter.getItemCount()) return false;
-        return focusRecyclerPosition(recycler, next);
-    }
-
     private int getRecyclerFocusPosition(RecyclerView recycler) {
         View child = getRecyclerDirectChild(recycler, getCurrentFocus());
         return child == null ? RecyclerView.NO_POSITION : recycler.getChildAdapterPosition(child);
@@ -9322,45 +8983,7 @@ private boolean runtimeSourceOnly;
         return null;
     }
 
-    private boolean moveLutQuickFocus(View focus, KeyEvent event) {
-        List<View> focusables = new ArrayList<>();
-        collectLutQuickFocusables(mBinding.lutQuick, focusables);
-        View target = findLutQuickFocusTarget(focus, focusables, event);
-        return target != null && target.requestFocus();
-    }
-
-    private void collectLutQuickFocusables(View view, List<View> focusables) {
-        if (view == null || view.getVisibility() != View.VISIBLE || !view.isEnabled()) return;
-        if (view instanceof RecyclerView recycler) {
-            for (int i = 0; i < recycler.getChildCount(); i++) collectLutQuickFocusables(recycler.getChildAt(i), focusables);
-            return;
-        }
-        if (view instanceof ViewGroup group) {
-            for (int i = 0; i < group.getChildCount(); i++) collectLutQuickFocusables(group.getChildAt(i), focusables);
-            return;
-        }
-        if (view.isFocusable()) focusables.add(view);
-    }
-
-    private View findLutQuickFocusTarget(View focus, List<View> focusables, KeyEvent event) {
-        Rect current = new Rect();
-        if (focus == null || !focus.getGlobalVisibleRect(current)) return null;
-        View target = null;
-        long bestScore = Long.MAX_VALUE;
-        for (View item : focusables) {
-            if (item == focus) continue;
-            Rect candidate = new Rect();
-            if (!item.getGlobalVisibleRect(candidate) || !isLutQuickFocusCandidate(current, candidate, event)) continue;
-            long score = scoreLutQuickFocusCandidate(current, candidate, event);
-            if (score < bestScore) {
-                bestScore = score;
-                target = item;
-            }
-        }
-        return target;
-    }
-
-    private boolean isLutQuickFocusCandidate(Rect current, Rect candidate, KeyEvent event) {
+    private boolean isPanelFocusCandidate(Rect current, Rect candidate, KeyEvent event) {
         int dx = candidate.centerX() - current.centerX();
         int dy = candidate.centerY() - current.centerY();
         if (KeyUtil.isLeftKey(event)) return dx < 0 && isSameFocusRow(current, candidate);
@@ -9374,27 +8997,12 @@ private boolean runtimeSourceOnly;
         return Math.abs(candidate.centerY() - current.centerY()) <= Math.max(current.height(), candidate.height());
     }
 
-    private long scoreLutQuickFocusCandidate(Rect current, Rect candidate, KeyEvent event) {
+    private long scorePanelFocusCandidate(Rect current, Rect candidate, KeyEvent event) {
         long dx = Math.abs(candidate.centerX() - current.centerX());
         long dy = Math.abs(candidate.centerY() - current.centerY());
         long primary = KeyUtil.isLeftKey(event) || KeyUtil.isRightKey(event) ? dx : dy;
         long secondary = KeyUtil.isLeftKey(event) || KeyUtil.isRightKey(event) ? dy : dx;
         return primary * 1000 + secondary;
-    }
-
-    private boolean dispatchLutQuickEnter(KeyEvent event) {
-        if (KeyUtil.isActionDown(event)) {
-            focusLutQuickContent();
-            return true;
-        }
-        if (!KeyUtil.isActionUp(event)) return true;
-        View focus = getCurrentFocus();
-        if (focus == null || !isChildOf(mBinding.lutQuick, focus) || focus instanceof RecyclerView) {
-            if (!focusLutQuickContent()) return true;
-            focus = getCurrentFocus();
-        }
-        if (focus != null && isChildOf(mBinding.lutQuick, focus) && focus.isEnabled()) focus.performClick();
-        return true;
     }
 
     private void cancelKeySeek() {
@@ -9519,7 +9127,6 @@ private boolean runtimeSourceOnly;
     }
 
     private boolean onVideoTouch(View view, MotionEvent event) {
-        if (dispatchDiscMenuTouch(event)) return true;
         if (!isFullscreen()) return false;
         if (!Setting.isTouchOptimized()) return mKeyDown.onTouchEvent(event);
         boolean handled = mKeyDown.onTouchEvent(event);
@@ -9669,7 +9276,6 @@ private boolean runtimeSourceOnly;
     @Override
     protected void onStart() {
         super.onStart();
-        republishPluginEpisodeContext();
         mClock.stop().start();
         mPlayerUi.onStart();
         if (service() != null) refreshLyrics();
@@ -9693,9 +9299,7 @@ private boolean runtimeSourceOnly;
 
     @Override
     protected void onBackInvoked() {
-        if (mBinding.lutQuick.hideIfVisible()) {
-            return;
-        } else if (isVisible(mBinding.control.getRoot())) {
+        if (isVisible(mBinding.control.getRoot())) {
             hideControl();
         } else if (isVisible(mBinding.widget.center)) {
             cancelKeySeek();
@@ -9746,14 +9350,6 @@ private boolean runtimeSourceOnly;
         mDanmakuRetired = true;
         invalidateAutoDanmaku();
         cancelKeySeek();
-        if (mCustomButtonPlayer != null) {
-            mCustomButtonPlayer.removeCustomButtonStateListener(mCustomButtonStateListener);
-            mCustomButtonPlayer = null;
-        }
-        if (mDiscMenuPlayer != null) {
-            mDiscMenuPlayer.removeDiscMenuStateListener(mDiscMenuStateListener);
-            mDiscMenuPlayer = null;
-        }
         mLyricsSearchSeq++;
         mLyricsRefreshSeq++;
         dismissLyricsResultDialog();
@@ -11366,14 +10962,6 @@ private void configureKaraokeResultDialog(AlertDialog dialog, KaraokeResultView 
 
 private void runAfterKaraokeResult(@Nullable Runnable after) {
         if (after != null) after.run();
-    }
-
-public void onLutSelected(LutPreset preset) {
-        LutSetting.select(preset);
-        if (preset == null) player().applyLut(true);
-        else player().applyLutPreview(true);
-        setLut();
-        setR1Callback();
     }
 
     private void setTraffic() {
@@ -13062,10 +12650,6 @@ public void onParse(Parse item) {
         onItemClick(item);
     }
 
-public void onLutPanel() {
-        onLut();
-    }
-
 public void onTrackPanel(int type) {
         onTrack(type);
     }
@@ -13221,8 +12805,8 @@ private View findAudioStageFocusTarget(View focus, List<View> focusables, KeyEve
         for (View item : focusables) {
             if (item == focus) continue;
             Rect candidate = new Rect();
-            if (!item.getGlobalVisibleRect(candidate) || !isLutQuickFocusCandidate(current, candidate, event)) continue;
-            long score = scoreLutQuickFocusCandidate(current, candidate, event);
+            if (!item.getGlobalVisibleRect(candidate) || !isPanelFocusCandidate(current, candidate, event)) continue;
+            long score = scorePanelFocusCandidate(current, candidate, event);
             if (score < bestScore) {
                 bestScore = score;
                 target = item;

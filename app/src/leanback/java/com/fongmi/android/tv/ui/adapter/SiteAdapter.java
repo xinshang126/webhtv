@@ -1,8 +1,6 @@
 package com.fongmi.android.tv.ui.adapter;
 
-import android.content.res.ColorStateList;
 import android.view.LayoutInflater;
-import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
@@ -225,15 +223,13 @@ public class SiteAdapter extends RecyclerView.Adapter<SiteAdapter.ViewHolder> {
             this.item = item;
             if (actionBinding != null) {
                 actionBinding.text.setText(item.getDisplayName());
-                actionBinding.health.setBackgroundTintList(ColorStateList.valueOf(SiteHealthStore.getColor(item)));
                 actionBinding.check.setChecked(getChecked(item));
-                actionBinding.text.setSelected(item.isSelected());
+                actionBinding.text.setSelected(isSelected());
                 actionBinding.getRoot().setSelected(item.isSelected());
                 SiteDialogTheme.applySiteItem(actionBinding.getRoot(), actionBinding.text, actionBinding.check);
-                SiteDialogTheme.updateSiteText(actionBinding.text, actionBinding.getRoot().hasFocus(), item.isSelected());
+                SiteDialogTheme.updateSiteText(actionBinding.text, actionBinding.getRoot().hasFocus(), isSelected());
             } else {
                 switchBinding.text.setText(item.getDisplayName());
-                switchBinding.health.setBackgroundTintList(ColorStateList.valueOf(SiteHealthStore.getColor(item)));
                 switchBinding.text.setSelected(item.isSelected());
                 switchBinding.getRoot().setSelected(item.isSelected());
                 SiteDialogTheme.applySiteItem(switchBinding.getRoot(), switchBinding.text, null);
@@ -242,7 +238,7 @@ public class SiteAdapter extends RecyclerView.Adapter<SiteAdapter.ViewHolder> {
         }
 
         private boolean isSelected() {
-            return item != null && item.isSelected();
+            return item != null && (actionBinding != null ? getChecked(item) : item.isSelected());
         }
 
         private void click() {

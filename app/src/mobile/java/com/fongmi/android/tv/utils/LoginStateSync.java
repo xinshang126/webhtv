@@ -1521,7 +1521,7 @@ public class LoginStateSync {
         }
     }
 
-    public static class Archive {
+    public static class Archive implements AppBackup.LoginArchive {
         private final File file;
         private final int count;
         private final long rawSize;

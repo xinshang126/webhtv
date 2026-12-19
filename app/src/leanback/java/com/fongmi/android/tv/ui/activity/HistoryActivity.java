@@ -21,7 +21,6 @@ import com.fongmi.android.tv.ui.adapter.HistoryAdapter;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.custom.FocusRestorer;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
-import com.fongmi.android.tv.ui.dialog.ViewingReportRangeDialog;
 
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
@@ -47,7 +46,6 @@ public class HistoryActivity extends BaseActivity implements HistoryAdapter.OnCl
        setRecyclerView();
        getHistory();
         mBinding.deleteButton.setOnClickListener(v -> onDelete());
-       mBinding.reportButton.setOnClickListener(v -> onReport());
    }
 
    /**
@@ -69,12 +67,6 @@ public class HistoryActivity extends BaseActivity implements HistoryAdapter.OnCl
    private void goHome() {
        startActivity(new Intent(this, HomeActivity.class).addFlags(
                Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
-   }
-
-   private void onReport() {
-       ViewingReportRangeDialog.create(this)
-               .callback(range -> ViewingReportActivity.start(this, range))
-               .show();
    }
 
     private void onDelete() {

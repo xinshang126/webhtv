@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.ui.activity;
 
+import com.fongmi.android.tv.BuildConfig;
+
 import android.app.PendingIntent;
 import android.content.ComponentName;
 import android.content.Intent;
@@ -28,7 +30,7 @@ import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Format;
 import androidx.media3.common.Player;
 import androidx.media3.common.VideoSize;
-import androidx.media3.mpvplayer.MpvPlayer;
+import androidx.media3.mpvplayer.MpvPlayback;
 import androidx.media3.mpvplayer.MpvDiscMenuPolicy;
 import androidx.media3.exoplayer.drm.FrameworkMediaDrm;
 import androidx.media3.session.MediaController;
@@ -51,7 +53,7 @@ import com.fongmi.android.tv.player.engine.PlaySpec;
 import com.fongmi.android.tv.player.exo.ExoOutputModeManager;
 import com.fongmi.android.tv.player.exo.ExoOutputModePolicy;
 import com.fongmi.android.tv.player.exo.ExoUtil;
-import com.fongmi.android.tv.plugin.PluginHostEvents;
+import com.fongmi.android.tv.PlatformServices;
 import com.fongmi.android.tv.service.PlaybackService;
 import com.fongmi.android.tv.setting.PlaybackPerformanceSetting;
 import com.fongmi.android.tv.player.exo.ass.ExoAssSession;
@@ -313,7 +315,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     protected boolean dispatchDiscMenuKey(KeyEvent event) {
         if (mService == null || !isOwner() || event == null) return false;
         Player active = player().getPlayer();
-        if (!(active instanceof MpvPlayer mpv)) return false;
+        if (!(active instanceof MpvPlayback mpv)) return false;
         String action = MpvDiscMenuPolicy.keyAction(event.getKeyCode());
         if (action == null) return false;
         if (!mpv.isDiscMenuActive()
@@ -324,35 +326,35 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     }
 
     protected boolean hasDiscMenu() {
-        return mService != null && isOwner() && player().getPlayer() instanceof MpvPlayer mpv
+        return mService != null && isOwner() && player().getPlayer() instanceof MpvPlayback mpv
                 && mpv.isDiscMenuAvailable();
     }
 
     protected boolean hasDiscNavigationTimeline() {
-        return mService != null && isOwner() && player().getPlayer() instanceof MpvPlayer mpv
+        return mService != null && isOwner() && player().getPlayer() instanceof MpvPlayback mpv
                 && mpv.hasDiscNavigationTimeline();
     }
 
     protected boolean canSavePlaybackHistory(History history) {
         if (history == null) return false;
         boolean navigationStarted = mService != null && isOwner()
-                && player().getPlayer() instanceof MpvPlayer mpv
+                && player().getPlayer() instanceof MpvPlayback mpv
                 && mpv.hasStartedDiscNavigation();
         return MpvDiscMenuPolicy.canSaveHistory(history.canSave(), navigationStarted);
     }
 
     protected void showDiscMenuControls() {
-        if (hasDiscMenu()) DiscMenuDialog.show(this, (MpvPlayer) player().getPlayer());
+        if (hasDiscMenu()) DiscMenuDialog.show(this, (MpvPlayback) player().getPlayer());
     }
 
     protected void openDiscMenu() {
-        if (hasDiscMenu()) ((MpvPlayer) player().getPlayer()).sendDiscNav("menu");
+        if (hasDiscMenu()) ((MpvPlayback) player().getPlayer()).sendDiscNav("menu");
     }
 
     protected boolean dispatchDiscMenuTouch(MotionEvent event) {
         if (isLock() || mService == null || !isOwner()) return false;
         Player active = player().getPlayer();
-        if (!(active instanceof MpvPlayer mpv) || !mpv.isDiscMenuActive()) return false;
+        if (!(active instanceof MpvPlayback mpv) || !mpv.isDiscMenuActive()) return false;
         View surface = getExoView().getVideoSurfaceView();
         if (surface == null || event.getPointerCount() != 1) return false;
         int[] origin = new int[2];
@@ -1164,7 +1166,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         restorePlaybackKey(savedInstanceState);
         if (!shouldBindPlaybackService()) return;
         ExoUtil.setPlayerView(getExoView());
-        RealtimeSubtitleController.get().bind(getExoView());
+        if (BuildConfig.MOBILE_FEATURES) RealtimeSubtitleController.get().bind(getExoView());
         exoOutputModeManager = new ExoOutputModeManager(getWindow());
         if (deferPlaybackServiceBinding()) bindPlaybackServiceAfterFirstFrame();
         else bindPlaybackService();
@@ -1191,7 +1193,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         // 埋点放在 isOwner() 早退之前：同一台设备上非 owner 的页面同样在播（服务侧起播、画中画、
         // 多窗口），只有 owner 才广播会让订阅者以为"播放停了"。埋点只带宿主身份与本页拿到的
         // 布尔值，不触碰视图也不再读 controller，越权观感与早退后的既有逻辑无关。
-        PluginHostEvents.playbackPlaying(this, isPlaying);
+        PlatformServices.EXTENSIONS.playbackPlaying(this, isPlaying);
         if (!isOwner()) return;
         syncShutter();
         if (SpiderDebug.isEnabled()) SpiderDebug.log("playback-lifecycle", "playing changed isPlaying=%s state=%d %s", isPlaying, mController == null ? -1 : mController.getPlaybackState(), lifecycleState());
@@ -1212,7 +1214,7 @@ public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
     public void onPlaybackStateChanged(int state) {
         // 同样放在 isOwner() 早退之前：Surface 绑定那段注释已经证明状态回调对非 owner 也照常到达，
         // 而状态机是播放器的客观事实，不随本页是否有所有权而改变。
-        PluginHostEvents.playbackState(this, state);
+        PlatformServices.EXTENSIONS.playbackState(this, state);
         // 绑定视频 Surface 是所有权无关的必经动作：服务侧「浏览下一集」（VE: 选集键）起播时
         // isOwner() 为假，旧实现让下面的早退把 Surface 重绑一起吞掉，新引擎于是永远拿不到
         // Surface —— 解码器/音频正常、画面全黑，只有重开 App 才好。每次 BUFFERING/READY 都是
@@ -1355,7 +1357,7 @@ public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
         if (SpiderDebug.isEnabled()) SpiderDebug.log("playback-lifecycle", "service connected %s", lifecycleState());
         // 放在收口内、onServiceConnected() 之前：此刻控制器、回调与 Surface 都已就位，
         // 订阅者拿到事件就能安全地读播放器状态。
-        PluginHostEvents.playbackReady(this);
+        PlatformServices.EXTENSIONS.playbackReady(this);
         onServiceConnected();
     }
 
@@ -1385,7 +1387,7 @@ public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
             onReclaim();
         }
         syncKeepScreenOn();
-        PluginHostEvents.playbackResume(this);
+        PlatformServices.EXTENSIONS.playbackResume(this);
     }
 
     @Override
@@ -1393,7 +1395,7 @@ public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
         if (SpiderDebug.isEnabled()) SpiderDebug.log("playback-lifecycle", "activity pause %s", lifecycleState());
         super.onPause();
         if (isRedirect() && mController != null) mController.pause();
-        PluginHostEvents.playbackPause(this);
+        PlatformServices.EXTENSIONS.playbackPause(this);
     }
 
     @Override
@@ -1419,7 +1421,7 @@ public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
         surfaceDiagnostics.unbind();
         detachAssSurface();
         if (SpiderDebug.isEnabled()) SpiderDebug.log("playback-lifecycle", "activity destroy beforeRelease %s", lifecycleState());
-        RealtimeSubtitleController.get().unbind(getExoView());
+        if (BuildConfig.MOBILE_FEATURES) RealtimeSubtitleController.get().unbind(getExoView());
         restoreExoOutputMode();
         super.onDestroy();
         if (isChangingConfigurations()) {

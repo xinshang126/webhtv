@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.player.lut;
 
+import com.fongmi.android.tv.BuildConfig;
+
 import android.text.TextUtils;
 
 import androidx.media3.common.C;
@@ -9,7 +11,7 @@ import androidx.media3.common.Tracks;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.player.engine.PlaySpec;
-import com.fongmi.android.tv.player.engine.MpvPlayerEngine;
+import com.fongmi.android.tv.player.engine.MpvEngineControl;
 import com.fongmi.android.tv.player.engine.PlayerEngine;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.utils.ResUtil;
@@ -25,7 +27,7 @@ public class LutEligibility {
     public static String getUnavailableReason(PlayerEngine engine, PlaySpec spec,
                                               boolean allowMpvSurfaceDirect) {
         if (!allowMpvSurfaceDirect
-                && engine instanceof MpvPlayerEngine mpv && mpv.isSurfaceDirect()) {
+                && engine instanceof MpvEngineControl mpv && mpv.isSurfaceDirect()) {
             return ResUtil.getString(R.string.lut_unavailable_output_mode);
         }
         if (engine == null || !engine.supportsLut()) return ResUtil.getString(R.string.lut_unavailable_player);
@@ -39,6 +41,7 @@ public class LutEligibility {
     }
 
     public static boolean isAvailable(PlayerEngine engine, PlaySpec spec) {
+        if (!BuildConfig.MOBILE_FEATURES) return false;
         return TextUtils.isEmpty(getUnavailableReason(engine, spec));
     }
 

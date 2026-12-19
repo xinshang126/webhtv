@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.playback;
 
+import com.fongmi.android.tv.BuildConfig;
+
 import com.fongmi.android.tv.App;
 import com.github.catvod.utils.Prefers;
 import com.google.gson.reflect.TypeToken;
@@ -19,6 +21,7 @@ public final class PlaybackRemoteSyncStore {
     }
 
     public static synchronized List<RemoteSyncConfig> list() {
+        if (!BuildConfig.MOBILE_FEATURES) return new java.util.ArrayList<>();
         try {
             List<RemoteSyncConfig> configs = App.gson().fromJson(Prefers.getString(KEY_CONFIG), LIST_TYPE);
             return configs == null ? new ArrayList<>() : normalize(configs);

@@ -121,7 +121,7 @@ public class CacheModuleRegistryTest {
     @Test
     public void pluginAuditModuleMeasuresOnlyItsOwnFamily() throws Exception {
         File cache = cacheDir("registry-plugin-audit");
-        String name = com.fongmi.android.tv.plugin.PluginAuditStore.FILE_NAME;
+        String name = CacheModuleRegistry.PLUGIN_AUDIT_FILE;
         Files.writeString(new File(cache, name).toPath(), "1234", java.nio.charset.StandardCharsets.UTF_8);
         Files.writeString(new File(cache, name + ".1").toPath(), "123456",
                 java.nio.charset.StandardCharsets.UTF_8);

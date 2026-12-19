@@ -23,7 +23,7 @@ import com.fongmi.android.tv.following.FollowingSource;
 import com.fongmi.android.tv.impl.Callback;
 import com.fongmi.android.tv.playback.PlaybackConfigIdentity;
 import com.fongmi.android.tv.web.HomeWebController;
-import com.fongmi.android.tv.web.ext.WebHomeExtensionRegistry;
+import com.fongmi.android.tv.web.ext.WebHomeExtensions;
 import com.github.catvod.utils.Prefers;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -359,7 +359,7 @@ public class Backup {
     }
 
     public static void refreshWebHomeExtensions() {
-        WebHomeExtensionRegistry.get().clear();
+        WebHomeExtensions.current().clear();
         HomeWebController.requestExtensionReload();
     }
 

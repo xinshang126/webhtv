@@ -17,20 +17,13 @@ import androidx.core.os.HandlerCompat;
 
 import com.fongmi.android.tv.bean.Device;
 import com.fongmi.android.tv.server.Server;
-import com.fongmi.android.tv.server.proxy.MultiThreadProxy;
 import com.fongmi.android.tv.cache.CacheScheduler;
-import com.fongmi.android.tv.playback.PlaybackRemoteSyncer;
 import com.fongmi.android.tv.player.MediaBadgeCatalog;
 import com.fongmi.android.tv.player.PlaybackMemoryMonitor;
 import com.fongmi.android.tv.player.PlaybackSystemConditionMonitor;
 import com.fongmi.android.tv.player.mpv.PlaybackRecoveryMonitor;
-import com.fongmi.android.tv.plugin.PluginBootstrap;
-import com.fongmi.android.tv.plugin.PluginController;
-import com.fongmi.android.tv.plugin.PluginHostEvents;
-import com.fongmi.android.tv.remote.RemoteAgent;
 import com.fongmi.android.tv.setting.AppBranding;
 import com.fongmi.android.tv.setting.PlayerSetting;
-import com.fongmi.android.tv.setting.ProxySetting;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.subtitle.provider.SubtitleProviderRegistry;
 import com.fongmi.android.tv.theme.ThemeController;
@@ -223,7 +216,7 @@ public class App extends Application implements Application.ActivityLifecycleCal
             PreviousProcessExitLogger.log(this);
         }
         Notify.createChannel();
-        ProxySetting.apply();
+        PlatformServices.EXTENSIONS.applyProxyRules();
         registerActivityLifecycleCallbacks(this);
         registerContentHandlers();
         resumeBackgroundServices();
@@ -231,7 +224,7 @@ public class App extends Application implements Application.ActivityLifecycleCal
         warmSubtitleProviders();
         warmMediaBadgePatterns();
         // 插件装载会读盘并初始化脚本引擎（阻塞），必须离开主线程；失败也已在本层吞掉。
-        Task.execute(PluginBootstrap::installAndReloadQuietly);
+        PlatformServices.EXTENSIONS.install();
         post(() -> CacheScheduler.get().start(), 30_000L);
     }
 
@@ -273,7 +266,7 @@ public class App extends Application implements Application.ActivityLifecycleCal
         // 猫源动作项排最前：它的判定最便宜（只比字符串），且命中就该直接开网页，
         // 不该让音频/阅读器 handler 先按站点规则把它认走
         com.fongmi.android.tv.content.ContentDispatcher.registerHandler(new com.fongmi.android.tv.content.CatActionContentHandler());
-        com.fongmi.android.tv.content.ContentDispatcher.registerHandler(new com.fongmi.android.tv.content.GameContentHandler());
+        PlatformServices.EXTENSIONS.registerContent();
         com.fongmi.android.tv.content.ContentDispatcher.registerHandler(new com.fongmi.android.tv.content.AudioContentHandler());
         com.fongmi.android.tv.content.ContentDispatcher.registerHandler(new com.fongmi.android.tv.content.ReaderContentHandler());
         registerReaderFallback();
@@ -298,26 +291,9 @@ public class App extends Application implements Application.ActivityLifecycleCal
     private void startBackgroundServicesNow() {
         SpiderDebug.log("startup", "background services start cost=%sms", System.currentTimeMillis() - time);
         Server.get().start();
-        startMultiThreadProxy();
-        PlaybackRemoteSyncer.start();
-        RemoteAgent.get().start();
+        PlatformServices.start(this);
         NsdDeviceDiscovery.register();
-        com.fongmi.android.tv.lab.LabAutoStart.start(this);
         SpiderDebug.log("startup", "background services ready cost=%sms", System.currentTimeMillis() - time);
-    }
-
-    private void startMultiThreadProxy() {
-        try {
-            var snapshot = MultiThreadProxy.applyStored();
-            SpiderDebug.log("proxy",
-                    "multi-thread proxy enabled=%s ready=%s port=%s revision=%s",
-                    snapshot.config().enabled(),
-                    snapshot.ready(),
-                    snapshot.actualPort(),
-                    snapshot.configRevision());
-        } catch (Exception e) {
-            SpiderDebug.log("proxy", "multi-thread proxy start failed error=%s", e.getMessage());
-        }
     }
 
     public static void resumeBackgroundServices() {
@@ -330,9 +306,7 @@ public class App extends Application implements Application.ActivityLifecycleCal
     public static void stopBackgroundServices() {
         removeCallbacks(get().backgroundServicesStarter);
         DanmakuSearchListFocusFixer.stop();
-        MultiThreadProxy.stop();
-        PlaybackRemoteSyncer.stop();
-        RemoteAgent.get().stop();
+        PlatformServices.stop();
         NsdDeviceDiscovery.unregister();
     }
 
@@ -433,25 +407,25 @@ public class App extends Application implements Application.ActivityLifecycleCal
     @Override
     public void onActivityResumed(@NonNull Activity activity) {
         if (activity != activity()) this.activity = activity;
-        PluginHostEvents.appForeground();
-        PluginController.safeOnResumed(activity);
+        PlatformServices.EXTENSIONS.appForeground();
+        PlatformServices.EXTENSIONS.resumed(activity);
     }
 
     @Override
     public void onActivityPaused(@NonNull Activity activity) {
         if (activity == activity()) this.activity = null;
-        PluginHostEvents.appBackground();
+        PlatformServices.EXTENSIONS.appBackground();
     }
 
     @Override
     public void onActivityCreated(@NonNull Activity activity, @Nullable Bundle savedInstanceState) {
-        PluginHostEvents.activityCreated(activity);
+        PlatformServices.EXTENSIONS.activityCreated(activity);
     }
 
     @Override
     public void onActivityDestroyed(@NonNull Activity activity) {
-        PluginHostEvents.activityDestroyed(activity);
-        PluginController.safeOnDestroyed(activity);
+        PlatformServices.EXTENSIONS.activityDestroyed(activity);
+        PlatformServices.EXTENSIONS.destroyed(activity);
     }
 
     @Override

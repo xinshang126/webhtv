@@ -570,6 +570,7 @@ public class Setting {
     }
 
     public static boolean isWebHomeExtension() {
+        if (!BuildConfig.MOBILE_FEATURES) return false;
         return Prefers.getBoolean("web_home_extension", true);
     }
 
@@ -578,6 +579,7 @@ public class Setting {
     }
 
     public static boolean isWebHomeThemeEnabled() {
+        if (!BuildConfig.MOBILE_FEATURES) return false;
         return Prefers.getBoolean("web_home_theme_enabled");
     }
 
@@ -615,6 +617,7 @@ public class Setting {
     }
 
     public static boolean isPlaybackArtworkWall() {
+        if (!BuildConfig.MOBILE_FEATURES) return false;
         return Prefers.getBoolean("playback_artwork_wall", true);
     }
 
@@ -718,12 +721,13 @@ public class Setting {
     }
 
     public static boolean isShellProxy() {
+        if (!BuildConfig.MOBILE_FEATURES) return false;
         return Prefers.getBoolean("shell_proxy");
     }
 
     public static void putShellProxy(boolean shellProxy) {
         Prefers.put("shell_proxy", shellProxy);
-        ProxySetting.apply();
+        com.fongmi.android.tv.PlatformServices.EXTENSIONS.applyProxyRules();
     }
 
     public static String getShellProxyRules() {
@@ -732,14 +736,14 @@ public class Setting {
 
     public static void putShellProxyRules(String rules) {
         Prefers.put("shell_proxy_rules", rules);
-        ProxySetting.apply();
+        com.fongmi.android.tv.PlatformServices.EXTENSIONS.applyProxyRules();
     }
 
     public static void putShellProxyConfig(String url, String rules) {
         Prefers.put("shell_proxy_url", url);
         Prefers.put("shell_proxy_rules", rules);
         Prefers.put("shell_proxy_hosts", "*");
-        ProxySetting.apply();
+        com.fongmi.android.tv.PlatformServices.EXTENSIONS.applyProxyRules();
     }
 
     public static String getShellProxyUrl() {
@@ -748,7 +752,7 @@ public class Setting {
 
     public static void putShellProxyUrl(String url) {
         Prefers.put("shell_proxy_url", url);
-        ProxySetting.apply();
+        com.fongmi.android.tv.PlatformServices.EXTENSIONS.applyProxyRules();
     }
 
     public static String getShellProxyHosts() {
@@ -757,7 +761,7 @@ public class Setting {
 
     public static void putShellProxyHosts(String hosts) {
         Prefers.put("shell_proxy_hosts", hosts);
-        ProxySetting.apply();
+        com.fongmi.android.tv.PlatformServices.EXTENSIONS.applyProxyRules();
     }
 
     public static boolean getUpdate() {
@@ -969,6 +973,7 @@ public class Setting {
     }
 
     public static String getShortDramaConfig() {
+        if (!BuildConfig.MOBILE_FEATURES) return "";
         return Prefers.getString("short_drama_config");
     }
 
@@ -977,6 +982,7 @@ public class Setting {
     }
 
     public static boolean isShortDramaSiteEnabled(String key, String name) {
+        if (!BuildConfig.MOBILE_FEATURES) return false;
         return ShortDramaConfig.objectFrom(getShortDramaConfig()).isSiteEnabled(key, name);
     }
 
@@ -997,6 +1003,7 @@ public class Setting {
     }
 
     public static String getAiConfig() {
+        if (!BuildConfig.MOBILE_FEATURES) return "";
         return Prefers.getString("ai_config");
     }
 
@@ -1005,10 +1012,12 @@ public class Setting {
     }
 
     public static boolean isAiConfigReady() {
+        if (!BuildConfig.MOBILE_FEATURES) return false;
         return AiConfig.objectFrom(getAiConfig()).isReady();
     }
 
     public static boolean isAiTitleExtraction() {
+        if (!BuildConfig.MOBILE_FEATURES) return false;
         return Prefers.getBoolean("ai_title_extraction", false);
     }
 
@@ -1017,6 +1026,7 @@ public class Setting {
     }
 
     public static boolean isAiAdDetection() {
+        if (!BuildConfig.MOBILE_FEATURES) return false;
         return Prefers.getBoolean("ai_ad_detection", false);
     }
 
@@ -1150,6 +1160,7 @@ public class Setting {
 
     @Deprecated
     public static boolean isAiRecommendation() {
+        if (!BuildConfig.MOBILE_FEATURES) return false;
         return isPersonalRecommendation();
     }
 
@@ -1438,7 +1449,7 @@ public class Setting {
 
     public static int getHomeMenuKey() {
         int menuKey = Prefers.getInt("home_menu_key", 0);
-        return menuKey < 0 || menuKey > 11 ? 0 : menuKey;
+        return menuKey < 0 || menuKey > (BuildConfig.MOBILE_FEATURES ? 11 : 10) ? 0 : menuKey;
     }
 
     public static void putHomeMenuKey(int menuKey) {

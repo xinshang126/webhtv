@@ -6,7 +6,6 @@ import android.content.Context;
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.server.Server;
 import com.fongmi.android.tv.service.DLNARendererService;
-import com.fongmi.android.tv.service.ManageService;
 import com.fongmi.android.tv.service.PlaybackService;
 import com.fongmi.android.tv.ui.audio.AudioMiniPlayer;
 import com.github.catvod.crawler.SpiderDebug;
@@ -25,7 +24,6 @@ final class AppExitCoordinator {
         AudioMiniPlayer.deactivateForFull(service);
         DLNARendererService.stop(activity);
         App.stopBackgroundServices();
-        ManageService.stop(activity);
         PlaybackService.shutdown(activity);
         Server.get().shutdown();
         removeAppTasks(activity);

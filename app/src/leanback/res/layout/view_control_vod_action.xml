@@ -35,14 +35,6 @@
             tools:visibility="visible" />
 
         <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/discMenu"
-            style="@style/Control"
-            android:layout_marginEnd="8dp"
-            android:contentDescription="@string/disc_menu_open_hint"
-            android:text="@string/disc_menu_open"
-            android:visibility="gone" />
-
-        <com.google.android.material.textview.MaterialTextView
             android:id="@+id/reset"
             style="@style/Control"
             android:layout_marginEnd="8dp"
@@ -85,12 +77,6 @@
             android:layout_marginEnd="8dp"
             android:text="@string/play_params" />
         <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/multiThreadProxy"
-            style="@style/Control"
-            android:layout_marginEnd="8dp"
-            android:text="@string/multi_thread_proxy_button" />
-
-        <com.google.android.material.textview.MaterialTextView
             android:id="@+id/panDiagnostic"
             style="@style/Control"
             android:layout_marginEnd="8dp"
@@ -125,12 +111,6 @@
             android:text="@string/detail_quality"
             android:visibility="gone"
             tools:visibility="visible" />
-
-        <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/lut"
-            style="@style/Control"
-            android:layout_marginEnd="8dp"
-            android:text="@string/play_lut" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/karaoke"

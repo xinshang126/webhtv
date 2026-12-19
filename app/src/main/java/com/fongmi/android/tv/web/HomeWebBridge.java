@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.web;
 
+import com.fongmi.android.tv.BuildConfig;
+
 import android.app.Activity;
 import android.content.res.Configuration;
 import android.text.TextUtils;
@@ -27,7 +29,7 @@ import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.Task;
 import com.fongmi.android.tv.utils.Util;
-import com.fongmi.android.tv.web.ext.WebHomeExtensionRegistry;
+import com.fongmi.android.tv.web.ext.WebHomeExtensions;
 import com.github.catvod.crawler.SpiderDebug;
 import com.github.catvod.utils.Json;
 import com.google.gson.JsonElement;
@@ -550,15 +552,13 @@ public class HomeWebBridge {
         object.addProperty("siteKey", site.getKey());
         object.addProperty("siteName", site.getName());
         object.addProperty("homePage", site.getHomePage());
-        WebHomeExtensionRegistry.Snapshot snapshot = WebHomeExtensionRegistry.get().snapshot();
-        object.addProperty("enabled", snapshot.enabled);
-        object.addProperty("matched", snapshot.matchedCount);
-        object.addProperty("ready", snapshot.readyCount);
+        WebHomeExtensions.current().describe(object);
         return object.toString();
     }
 
     private String extLog(JsonObject payload) {
-        WebHomeExtensionRegistry.get().recordScriptLog(payload);
+        if (!BuildConfig.MOBILE_FEATURES) return "{}";
+        WebHomeExtensions.current().recordScriptLog(payload);
         SpiderDebug.log("webhome-ext", "script message=%s data=%s", Json.safeString(payload, "message"), payload.has("data") ? payload.get("data") : "");
         return "{}";
     }

@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.player;
 
+import com.fongmi.android.tv.BuildConfig;
+
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -29,7 +31,7 @@ import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.effect.ColorLut;
 import androidx.media3.ui.danmaku.DanmakuConfig;
 import androidx.media3.ui.danmaku.DanmakuController;
-import androidx.media3.mpvplayer.MpvPlayer;
+import androidx.media3.mpvplayer.MpvPlayback;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.Constant;
@@ -45,7 +47,7 @@ import com.fongmi.android.tv.player.codec.CodecCapabilityInspector;
 import com.fongmi.android.tv.player.engine.ExoPlayerEngine;
 import com.fongmi.android.tv.player.exo.ass.ExoAssSession;
 import com.fongmi.android.tv.player.engine.IjkPlayerEngine;
-import com.fongmi.android.tv.player.engine.MpvPlayerEngine;
+import com.fongmi.android.tv.player.engine.MpvEngineControl;
 import com.fongmi.android.tv.player.engine.PlaySpec;
 import com.fongmi.android.tv.player.engine.PlayerCacheState;
 import com.fongmi.android.tv.player.engine.PlayerEngine;
@@ -106,16 +108,13 @@ import com.fongmi.android.tv.player.mpv.MpvPreloadPolicy;
 import com.fongmi.android.tv.player.mpv.MpvResourcePressureController;
 import com.fongmi.android.tv.player.mpv.MpvResourcePressurePolicy;
 import com.fongmi.android.tv.player.mpv.MpvVulkanBackendPolicy;
-import com.fongmi.android.tv.server.proxy.MultiThreadProxy;
-import com.fongmi.android.tv.server.proxy.ProxyPlaybackPolicy;
-import com.fongmi.android.tv.server.proxy.ProxyRuntimeConfig;
+import com.fongmi.android.tv.PlatformServices;
 import com.fongmi.android.tv.server.proxy.ProxyStreamRegistration;
 import com.fongmi.android.tv.setting.DanmakuSetting;
 import com.fongmi.android.tv.setting.SiteHealthStore;
 import com.fongmi.android.tv.setting.ExoPerformanceSetting;
 import com.fongmi.android.tv.setting.IjkPerformanceSetting;
 import com.fongmi.android.tv.setting.MpvPerformanceSetting;
-import com.fongmi.android.tv.setting.MultiThreadProxySetting;
 import com.fongmi.android.tv.setting.PlaybackExperimentSetting;
 import com.fongmi.android.tv.setting.PlaybackLightweightAssessmentSetting;
 import com.fongmi.android.tv.setting.PlaybackPerformanceCatalog;
@@ -132,7 +131,7 @@ import com.github.catvod.crawler.SpiderDebug;
 import com.github.catvod.net.OkHttp;
 import com.google.common.net.HttpHeaders;
 
-import is.xyz.mpv.MPVLib;
+import com.fongmi.android.tv.player.engine.MpvSupport;
 
 import java.io.IOException;
 import java.text.DecimalFormat;
@@ -297,7 +296,7 @@ public class PlayerManager implements ParseCallback {
     private boolean lutWarmupReloadPreviewPending;
     private boolean hardDecodeSwitchRetryArmed;
     private boolean softDecodeFallbackAttempted;
-    private boolean lutAllowed = true;
+    private boolean lutAllowed = BuildConfig.MOBILE_FEATURES;
     private boolean manualPlayerSwitchPending;
     private boolean mpvAutoOutputEvaluated;
     private boolean mpvAutoOutputFrameReady;
@@ -477,7 +476,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void prepareTerminalRelease() {
-        if (engine instanceof MpvPlayerEngine mpv) mpv.prepareTerminalRelease();
+        if (engine instanceof MpvEngineControl mpv) mpv.prepareTerminalRelease();
     }
 
     private boolean experimentAllowed(PlaybackExperimentPolicy.Action action) {
@@ -894,7 +893,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public int getRebufferCount() {
-        long discCount = player instanceof MpvPlayer mpv ? mpv.getDiscRebufferCount() : 0;
+        long discCount = player instanceof MpvPlayback mpv ? mpv.getDiscRebufferCount() : 0;
         return (int) Math.min(Integer.MAX_VALUE, playbackBufferingTracker.getRebufferCount() + discCount);
     }
 
@@ -903,7 +902,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     private long getRebufferTotalMs(long nowMs) {
-        long discMs = player instanceof MpvPlayer mpv ? mpv.getDiscRebufferTotalMs(nowMs) : 0;
+        long discMs = player instanceof MpvPlayback mpv ? mpv.getDiscRebufferTotalMs(nowMs) : 0;
         return playbackBufferingTracker.getRebufferTotalMs(nowMs) + discMs;
     }
 
@@ -1007,9 +1006,10 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void setLutAllowed(boolean allowed) {
+        if (!BuildConfig.MOBILE_FEATURES) return;
         if (lutAllowed == allowed) return;
         lutAllowed = allowed;
-        if (engine instanceof MpvPlayerEngine mpv) mpv.setLutAllowed(allowed);
+        if (engine instanceof MpvEngineControl mpv) mpv.setLutAllowed(allowed);
         if (!allowed) resetLutRuntimeState("lut_disallowed", true);
     }
 
@@ -1020,7 +1020,7 @@ public class PlayerManager implements ParseCallback {
     public boolean selectLut(@Nullable LutPreset preset, boolean preview) {
         boolean autoSwitchMpvToGpu = preset != null
                 && MpvPerformanceSetting.getOutputMode() == MpvPerformanceSetting.OUTPUT_AUTO
-                && engine instanceof MpvPlayerEngine mpv
+                && engine instanceof MpvEngineControl mpv
                 && mpv.isSurfaceDirect();
         if (preset != null) {
             String reason = autoSwitchMpvToGpu
@@ -1189,22 +1189,22 @@ public class PlayerManager implements ParseCallback {
     }
 
     public boolean sendMpvCustomButton(String id, boolean longPress) {
-        if (!isMpv() || TextUtils.isEmpty(id) || !(engine instanceof MpvPlayerEngine mpv)) return false;
+        if (!isMpv() || TextUtils.isEmpty(id) || !(engine instanceof MpvEngineControl mpv)) return false;
         return mpv.sendScriptMessage(MpvConfigStore.CUSTOM_BUTTON_MESSAGE, id, longPress ? "long" : "short");
     }
 
     public boolean isMpvSurfaceDirect() {
-        return engine instanceof MpvPlayerEngine mpv && mpv.isSurfaceDirect();
+        return engine instanceof MpvEngineControl mpv && mpv.isSurfaceDirect();
     }
 
     /**
      * True while MPV reports BUFFERING because a seek is in flight rather than because the
-     * source stalled. Scoped to {@link androidx.media3.mpvplayer.MpvPlayer} because it is the
+     * source stalled. Scoped to {@link androidx.media3.mpvplayer.MpvPlayback} because it is the
      * only engine that tracks the distinction; the other kernels keep whatever rebuffer
      * accounting they had, so this cannot change their behaviour.
      */
     private boolean isMpvSeekBuffering() {
-        return engine instanceof MpvPlayerEngine mpv && mpv.isSeekBuffering();
+        return engine instanceof MpvEngineControl mpv && mpv.isSeekBuffering();
     }
 
     /**
@@ -1405,7 +1405,6 @@ public class PlayerManager implements ParseCallback {
         clearPendingSubtitleApply();
         if (listener != null) listener.accept(applied);
     }
-
 
     /**
      * 轨道就绪后把待校验的外挂字幕选成当前轨道，并复核真实结果。
@@ -1990,7 +1989,7 @@ public class PlayerManager implements ParseCallback {
     /** 内部选轨通道：不清待确认登记，自动匹配的两阶段确认依赖它。 */
     private void applyTrackSelection(List<Track> tracks) {
         mpvExplicitSubtitlePreference = hasRequestedSubtitle(tracks);
-        if (mpvExplicitSubtitlePreference && engine instanceof MpvPlayerEngine mpv) {
+        if (mpvExplicitSubtitlePreference && engine instanceof MpvEngineControl mpv) {
             mpv.retainSubtitleSurfaceForCurrentItem();
         }
         if (!tracks.isEmpty()) engine.setTrack(tracks);
@@ -1998,7 +1997,7 @@ public class PlayerManager implements ParseCallback {
 
     public void setSecondarySubtitleTrack(Track track) {
         if (track != null && !track.isDisabled()
-                && engine instanceof MpvPlayerEngine mpv) {
+                && engine instanceof MpvEngineControl mpv) {
             mpv.retainSubtitleSurfaceForCurrentItem();
         }
         if (engine != null) engine.setSecondarySubtitleTrack(track);
@@ -2486,6 +2485,7 @@ public void resetTrack(int type) {
     }
 
     private void switchEngine(int type, boolean chosen, boolean notifyPrepare, int decode, long position, float speed, boolean repeat, boolean wasPlayWhenReady, String cause) {
+        type = PlayerSetting.sanitizePlayer(type);
         int previousType = playerType;
         int previousDecode = engine == null ? -1 : engine.getDecode();
         prepareSeq++;
@@ -2535,7 +2535,7 @@ public void resetTrack(int type) {
     }
 
     private void applyMpvHlsInitialControl(
-            MpvPlayerEngine mpv,
+            MpvEngineControl mpv,
             PlaybackAutoContext context,
             boolean automatic,
             long now) {
@@ -2566,8 +2566,8 @@ public void resetTrack(int type) {
         String requestedOption = pendingContextRestore
                 ? before.targetOption() : decision.targetOption();
         boolean started = false;
-        MpvPlayer.AutoHlsBitrateResult result =
-                MpvPlayer.AutoHlsBitrateResult.REJECTED;
+        MpvPlayback.AutoHlsBitrateResult result =
+                MpvPlayback.AutoHlsBitrateResult.REJECTED;
         if (pendingContextRestore) {
             result = mpv.applyAutoHlsBitrate(
                     playbackTrace.current(), requestedOption);
@@ -2675,7 +2675,7 @@ public void resetTrack(int type) {
     }
 
     private void applyMpvAutoInitialControl() {
-        if (!(engine instanceof MpvPlayerEngine mpv) || !playbackAutoSession.active()) return;
+        if (!(engine instanceof MpvEngineControl mpv) || !playbackAutoSession.active()) return;
         long now = SystemClock.elapsedRealtime();
         PlaybackAutoContext context = playbackAutoContextStore.snapshot();
         boolean automaticForward = PlaybackPerformanceSetting.isAuto(
@@ -2735,10 +2735,10 @@ public void resetTrack(int type) {
         }
         if (decision.requestsApply()) {
             started = mpvAutoController.beginApply(playbackAutoSession, decision);
-            MpvPlayer.AutoCacheBaselineResult result = started
+            MpvPlayback.AutoCacheBaselineResult result = started
                     ? mpv.applyAutoCacheBaseline(
                     playbackTrace.current(), targetForwardBytes, targetBackBytes)
-                    : MpvPlayer.AutoCacheBaselineResult.REJECTED;
+                    : MpvPlayback.AutoCacheBaselineResult.REJECTED;
             applied = result.accepted();
             staged = result.staged();
             applyResult = result.label();
@@ -4287,7 +4287,6 @@ public void resetTrack(int type) {
         return evaluateIjkFirstFrameWatchdog(facts, sample, now);
     }
 
-
     private boolean evaluateIjkFirstFrameWatchdog(
             IjkRuntimeProfileController.Facts facts,
             IjkRuntimeProfileController.RuntimeSample sample,
@@ -4508,7 +4507,7 @@ public void resetTrack(int type) {
     private static int playerTypeForIjkRuntimePath(
             IjkRuntimeProfilePolicy.Path path) {
         if (path == IjkRuntimeProfilePolicy.Path.MPV) {
-            return PlayerSetting.MPV;
+            return PlayerSetting.sanitizePlayer(PlayerSetting.MPV);
         }
         if (path == IjkRuntimeProfilePolicy.Path.EXO) {
             return PlayerSetting.EXO;
@@ -4746,7 +4745,7 @@ public void resetTrack(int type) {
             MpvBackCacheController.Trigger backTrigger,
             MpvBackCachePolicy.SeekObservation seekObservation,
             long nowElapsedMs) {
-        if (!(engine instanceof MpvPlayerEngine mpv) || !playbackAutoSession.active()) return;
+        if (!(engine instanceof MpvEngineControl mpv) || !playbackAutoSession.active()) return;
         long now = Math.max(0, nowElapsedMs);
         PlaybackAutoContext context = playbackAutoContextStore.snapshot();
         boolean automaticForward = PlaybackPerformanceSetting.isAuto(
@@ -4896,10 +4895,10 @@ public void resetTrack(int type) {
             if (controllersStarted && combinedDecision.requestsApply()) {
                 coordinatorStarted = mpvCacheTargetCoordinator.beginApply(
                         playbackAutoSession, combinedDecision);
-                MpvPlayer.AutoCacheBaselineResult result = coordinatorStarted
+                MpvPlayback.AutoCacheBaselineResult result = coordinatorStarted
                         ? mpv.applyAutoCacheBaseline(
                         playbackTrace.current(), targetForward, targetBack)
-                        : MpvPlayer.AutoCacheBaselineResult.REJECTED;
+                        : MpvPlayback.AutoCacheBaselineResult.REJECTED;
                 accepted = result.accepted();
                 staged = result.staged();
                 applyResult = result.label();
@@ -4984,7 +4983,7 @@ public void resetTrack(int type) {
     }
 
     private void evaluateMpvPreload(
-            MpvPlayerEngine mpv,
+            MpvEngineControl mpv,
             PlaybackAutoContext context,
             MpvResourcePressureController.Decision resourceDecision,
             boolean automatic,
@@ -4992,8 +4991,8 @@ public void resetTrack(int type) {
             long now) {
         boolean experimentalAutomatic = automatic && experimentAllowed(
                 PlaybackExperimentPolicy.Action.MPV_AUTO_PRELOAD);
-        MpvPlayer.AutoHlsRuntimeSnapshot hls = mpv.getAutoHlsRuntimeSnapshot();
-        MpvPlayer.AutoHlsPreloadRuntimeSnapshot proxy =
+        MpvPlayback.AutoHlsRuntimeSnapshot hls = mpv.getAutoHlsRuntimeSnapshot();
+        MpvPlayback.AutoHlsPreloadRuntimeSnapshot proxy =
                 mpv.getAutoHlsPreloadRuntimeSnapshot();
         PlaybackAutoContext.Fact<PlaybackAutoContext.Protocol> protocolFact =
                 context.resource().protocol();
@@ -5096,7 +5095,7 @@ public void resetTrack(int type) {
             MpvPreloadController.Snapshot before,
             MpvPreloadController.Decision decision,
             MpvPreloadPolicy.Request request,
-            MpvPlayer.AutoHlsPreloadRuntimeSnapshot proxy,
+            MpvPlayback.AutoHlsPreloadRuntimeSnapshot proxy,
             boolean gateChanged,
             boolean scheduled,
             long now) {
@@ -5632,11 +5631,11 @@ public void resetTrack(int type) {
     }
 
     private static List<MpvHlsVariantPolicy.Variant> toPolicyVariants(
-            List<MpvPlayer.HlsVariant> variants) {
+            List<MpvPlayback.HlsVariant> variants) {
         if (variants == null || variants.isEmpty()) return List.of();
         List<MpvHlsVariantPolicy.Variant> result =
                 new ArrayList<>(variants.size());
-        for (MpvPlayer.HlsVariant variant : variants) {
+        for (MpvPlayback.HlsVariant variant : variants) {
             MpvHlsVariantPolicy.Variant mapped = toPolicyVariant(variant);
             if (mapped != null) result.add(mapped);
         }
@@ -5645,7 +5644,7 @@ public void resetTrack(int type) {
 
     @Nullable
     private static MpvHlsVariantPolicy.Variant toPolicyVariant(
-            @Nullable MpvPlayer.HlsVariant variant) {
+            @Nullable MpvPlayback.HlsVariant variant) {
         if (variant == null) return null;
         return new MpvHlsVariantPolicy.Variant(
                 variant.bandwidthBitsPerSecond(),
@@ -5704,7 +5703,7 @@ public void resetTrack(int type) {
             }
             return;
         }
-        if (!isMpv() || spec == null || TextUtils.isEmpty(spec.getUrl()) || !(engine instanceof MpvPlayerEngine mpv)) return;
+        if (!isMpv() || spec == null || TextUtils.isEmpty(spec.getUrl()) || !(engine instanceof MpvEngineControl mpv)) return;
         resetMpvOutputEvaluationState();
         mpvSurfaceFallbackTried = false; // An explicit settings change permits a fresh attempt.
         mpvAutoVulkanPinnedForItem = false;
@@ -5745,7 +5744,7 @@ public void resetTrack(int type) {
     }
 
     private boolean rebuildAndRestartMpv(Boolean surfaceDirectOverride, String reason) {
-        if (!isMpv() || spec == null || TextUtils.isEmpty(spec.getUrl()) || !(engine instanceof MpvPlayerEngine mpv)) return false;
+        if (!isMpv() || spec == null || TextUtils.isEmpty(spec.getUrl()) || !(engine instanceof MpvEngineControl mpv)) return false;
         long position = Math.max(0, player.getCurrentPosition());
         float speed = getSpeed();
         boolean repeat = isRepeatOne();
@@ -5787,7 +5786,7 @@ public void resetTrack(int type) {
         List<Track> persistedTracks = Track.find(getKey());
         Track persistedSubtitle = findRequestedSubtitle(persistedTracks);
         mpvExplicitSubtitlePreference = persistedSubtitle != null;
-        if (!(engine instanceof MpvPlayerEngine mpv)) return;
+        if (!(engine instanceof MpvEngineControl mpv)) return;
         boolean hwdecOverrideCleared = mpv.clearHwdecOverride();
         mpv.prepareSubtitleForNewItem(persistedSubtitle);
         boolean dv7HandlingChanged = mpv.resetDv7HandlingForNewItem();
@@ -5852,7 +5851,7 @@ public void resetTrack(int type) {
         mpvAutoVulkanPinnedForItem = false;
         mpvAutoVulkanDisabledForItem = false;
         lastMpvFrameTimingLogMs = 0;
-        if (engine instanceof MpvPlayerEngine mpv) {
+        if (engine instanceof MpvEngineControl mpv) {
             mpv.setSurfaceDirectOverride(null);
             mpv.clearHwdecOverride();
             mpv.setVulkanRenderOverride(null);
@@ -5904,7 +5903,7 @@ public void resetTrack(int type) {
 
     private boolean evaluateMpvAutoOutput() {
         if (!isMpv() || mpvAutoOutputEvaluated
-                || !(engine instanceof MpvPlayerEngine mpv)) return true;
+                || !(engine instanceof MpvEngineControl mpv)) return true;
         if (mpvHlsManagedReload) return false;
         if (mpv.isDv7FelRequested() && !mpv.isNativeOutputSelectionReady()) return false;
         prepareMpvFelOutput(mpv);
@@ -5997,8 +5996,8 @@ public void resetTrack(int type) {
                 PlaybackPerformanceSetting.isAuto(
                         PlayerSetting.MPV, PlaybackPerformanceCatalog.MPV_RENDER),
                 engine.isHard(), dolbyVisionProfile, dolbyVisionSupport,
-                MPVLib.isBundledVulkanEnabled(App.get()),
-                MPVLib.isDeviceVulkan13Capable(App.get()),
+                MpvSupport.isBundledVulkanEnabled(App.get()),
+                MpvSupport.isDeviceVulkan13Capable(App.get()),
                 currentlyVulkan, mpvAutoVulkanDisabledForItem,
                 mpv.isDv7FelOutputEnabled());
         boolean enableAutoVulkan = renderDecision.action()
@@ -6104,11 +6103,11 @@ public void resetTrack(int type) {
 
     private boolean shouldEvaluateMpvOutput() {
         return MpvPerformanceSetting.getOutputMode() == MpvPerformanceSetting.OUTPUT_AUTO
-                || engine instanceof MpvPlayerEngine mpv
+                || engine instanceof MpvEngineControl mpv
                 && (mpv.isDv7FelRequested() || mpv.isHard());
     }
 
-    private boolean prepareMpvFelOutput(MpvPlayerEngine mpv) {
+    private boolean prepareMpvFelOutput(MpvEngineControl mpv) {
         if (!mpv.updateDv7FelOutputForCurrentItem()) return false;
         if (mpv.isDv7FelOutputEnabled() && mpv.isVulkanRenderer()
                 && engine.isHard() && PlaybackPerformanceSetting.isAuto(
@@ -6124,7 +6123,7 @@ public void resetTrack(int type) {
     }
 
     private boolean retryMpvDv7P81Failure(PlaybackException error) {
-        if (error == null || !(engine instanceof MpvPlayerEngine mpv)
+        if (error == null || !(engine instanceof MpvEngineControl mpv)
                 || !mpv.isDv7P81Active()) return false;
         String message = error.getMessage();
         boolean conversionOrDecodeFailure = error.errorCode
@@ -6132,8 +6131,8 @@ public void resetTrack(int type) {
                 || error.errorCode == PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED
                 || error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED
                 || error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED
-                || message != null && (message.startsWith(MpvPlayer.ERROR_DECODE_FAILED)
-                || message.startsWith(MpvPlayer.ERROR_INVALID_MEDIA_DATA));
+                || message != null && (message.startsWith(MpvPlayback.ERROR_DECODE_FAILED)
+                || message.startsWith(MpvPlayback.ERROR_INVALID_MEDIA_DATA));
         if (!conversionOrDecodeFailure || !mpv.prepareDv7P81Hdr10Fallback()) {
             return false;
         }
@@ -6141,7 +6140,7 @@ public void resetTrack(int type) {
     }
 
     private boolean retryMpvDv7P81FirstFrameTimeout() {
-        if (!(engine instanceof MpvPlayerEngine mpv)
+        if (!(engine instanceof MpvEngineControl mpv)
                 || player == null
                 || !mpv.isDv7P81Active()
                 || playbackTrace.hasStage(PlaybackTrace.Stage.FIRST_FRAME)
@@ -6162,7 +6161,7 @@ public void resetTrack(int type) {
         boolean outputFailure = error.errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED
                 || error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED
                 || error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED
-                || message != null && (message.startsWith(MpvPlayer.ERROR_VIDEO_OUTPUT_FAILED) || message.startsWith(MpvPlayer.ERROR_DECODE_FAILED));
+                || message != null && (message.startsWith(MpvPlayback.ERROR_VIDEO_OUTPUT_FAILED) || message.startsWith(MpvPlayback.ERROR_DECODE_FAILED));
         if (!outputFailure) return false;
         mpvSurfaceFallbackTried = true;
         mpvAutoOutputEvaluated = true;
@@ -6172,7 +6171,7 @@ public void resetTrack(int type) {
     }
 
     private boolean retryMpvGpuCopyFailure(PlaybackException error) {
-        if (!(engine instanceof MpvPlayerEngine mpv)
+        if (!(engine instanceof MpvEngineControl mpv)
                 || spec == null
                 || TextUtils.isEmpty(spec.getUrl())
                 || error == null) return false;
@@ -6209,8 +6208,8 @@ public void resetTrack(int type) {
             String message) {
         if (!automaticHwdec || !hardDecode || surfaceDirect || copyOnly || alreadyTried) return false;
         if (message != null
-                && (message.startsWith(MpvPlayer.ERROR_VIDEO_OUTPUT_FAILED)
-                || message.startsWith(MpvPlayer.ERROR_DECODE_FAILED))) return true;
+                && (message.startsWith(MpvPlayback.ERROR_VIDEO_OUTPUT_FAILED)
+                || message.startsWith(MpvPlayback.ERROR_DECODE_FAILED))) return true;
         return switch (errorCode) {
             case PlaybackException.ERROR_CODE_TIMEOUT,
                     PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
@@ -6226,19 +6225,19 @@ public void resetTrack(int type) {
 
     private boolean retryMpvVulkanBackendFailure(PlaybackException error) {
         if (mpvVulkanFallbackTried || error == null
-                || !(engine instanceof MpvPlayerEngine mpv)
+                || !(engine instanceof MpvEngineControl mpv)
                 || !mpv.shouldFallbackVulkanToStable()) return false;
         String message = error.getMessage();
         boolean outputFailure = error.errorCode
                 == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED
                 || message != null
-                && message.startsWith(MpvPlayer.ERROR_VIDEO_OUTPUT_FAILED);
+                && message.startsWith(MpvPlayback.ERROR_VIDEO_OUTPUT_FAILED);
         if (!outputFailure) return false;
         return retryMpvVulkanBackendToStable(mpv, "direct-output-failure");
     }
 
     private boolean retryMpvVulkanBackendTimeout() {
-        if (mpvVulkanFallbackTried || !(engine instanceof MpvPlayerEngine mpv)
+        if (mpvVulkanFallbackTried || !(engine instanceof MpvEngineControl mpv)
                 || !mpv.shouldFallbackVulkanToStable()) return false;
         VideoSize size = mpv.getVideoSizeSnapshot();
         if ((size == null || size.width <= 0 || size.height <= 0)
@@ -6246,7 +6245,7 @@ public void resetTrack(int type) {
         return retryMpvVulkanBackendToStable(mpv, "direct-first-frame-timeout");
     }
 
-    private boolean retryMpvVulkanBackendToStable(MpvPlayerEngine mpv,
+    private boolean retryMpvVulkanBackendToStable(MpvEngineControl mpv,
                                                    String reason) {
         mpvVulkanFallbackTried = true;
         MpvVulkanBackendPolicy.rememberDirectFailure();
@@ -6258,20 +6257,20 @@ public void resetTrack(int type) {
 
     private boolean retryMpvAutoVulkanFailure(PlaybackException error) {
         if (error == null || !mpvAutoVulkanPinnedForItem
-                || !(engine instanceof MpvPlayerEngine mpv)
+                || !(engine instanceof MpvEngineControl mpv)
                 || !mpv.isVulkanRenderer()) return false;
         String message = error.getMessage();
         boolean outputFailure = error.errorCode
                 == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED
                 || message != null
-                && message.startsWith(MpvPlayer.ERROR_VIDEO_OUTPUT_FAILED);
+                && message.startsWith(MpvPlayback.ERROR_VIDEO_OUTPUT_FAILED);
         return outputFailure
                 && retryMpvAutoVulkanToOpenGl("auto-vulkan-output-failure");
     }
 
     private boolean retryMpvAutoVulkanToOpenGl(String reason) {
         if (!mpvAutoVulkanPinnedForItem
-                || !(engine instanceof MpvPlayerEngine mpv)
+                || !(engine instanceof MpvEngineControl mpv)
                 || !mpv.isVulkanRenderer()) return false;
         mpvAutoVulkanPinnedForItem = false;
         mpvAutoVulkanDisabledForItem = true;
@@ -6284,7 +6283,7 @@ public void resetTrack(int type) {
     }
 
     private boolean isDv7NativeAttemptRequested() {
-        if (!isMpv() || !(engine instanceof MpvPlayerEngine mpv)
+        if (!isMpv() || !(engine instanceof MpvEngineControl mpv)
                 || !engine.isHard() || !mpv.isDv7NativeActive()) return false;
         PlayerEngine.VideoPlaybackDetails details =
                 engine.getVideoPlaybackDetails();
@@ -6292,6 +6291,7 @@ public void resetTrack(int type) {
     }
 
     private PlayerEngine buildEngine(int type, int decode) {
+        type = PlayerSetting.sanitizePlayer(type);
         if (type != PlayerSetting.EXO) {
             exoSpeedRestoreState.clear();
             mediaSignals.detachPipeline();
@@ -6299,7 +6299,7 @@ public void resetTrack(int type) {
         PlayerEngine next = switch (type) {
             case PlayerSetting.IJK -> new IjkPlayerEngine(decode, listener);
             case PlayerSetting.SYSTEM -> new SystemPlayerEngine(decode, listener);
-            case PlayerSetting.MPV -> new MpvPlayerEngine(decode, lutAllowed, listener, this::onMpvVideoSizeProbed);
+            case PlayerSetting.MPV -> MpvSupport.create(decode, lutAllowed, listener, this::onMpvVideoSizeProbed);
             default -> new ExoPlayerEngine(decode, listener, mediaSignals, mediaClock);
         };
         return next;
@@ -6621,11 +6621,9 @@ public void resetTrack(int type) {
     private PreparedProxyPlayback prepareProxyPlayback(PlaySpec source) {
         PlaySpec playbackSpec = source.checkUa();
         ProxyStreamRegistration nextProxyRegistration = null;
-        ProxyRuntimeConfig proxyConfig = MultiThreadProxySetting.get();
         try {
-            MultiThreadProxy.apply(proxyConfig, MultiThreadProxySetting.getDomainRules());
-            if (ProxyPlaybackPolicy.shouldProxy(proxyConfig.enabled(), source.getUrl(), source.getFormat())) {
-                nextProxyRegistration = MultiThreadProxy.register(source.getUrl(), source.getHeaders());
+            nextProxyRegistration = PlatformServices.EXTENSIONS.registerProxy(source);
+            if (nextProxyRegistration != null) {
                 playbackSpec = source.copyForPlayback(nextProxyRegistration.url(), Map.of());
             }
         } catch (IOException | RuntimeException e) {
@@ -7823,10 +7821,10 @@ public void resetTrack(int type) {
     private void evaluateMpvHlsVariant(
             PlaybackTelemetry.RuntimeObservation telemetry,
             long now) {
-        if (!(engine instanceof MpvPlayerEngine mpv)
+        if (!(engine instanceof MpvEngineControl mpv)
                 || !playbackAutoSession.active()) return;
         PlaybackAutoContext context = playbackAutoContextStore.snapshot();
-        MpvPlayer.AutoHlsRuntimeSnapshot runtime =
+        MpvPlayback.AutoHlsRuntimeSnapshot runtime =
                 mpv.getAutoHlsRuntimeSnapshot();
         PlaybackAutoContext.Fact<PlaybackAutoContext.Protocol> protocolFact =
                 context.resource().protocol();
@@ -7977,13 +7975,13 @@ public void resetTrack(int type) {
     }
 
     private MpvHlsApplyResult executeMpvHlsVariantDecision(
-            MpvPlayerEngine mpv,
+            MpvEngineControl mpv,
             MpvHlsVariantController.Decision decision,
             long now) {
         boolean started = mpvHlsVariantController.beginApply(
                 playbackAutoSession, decision, now);
         if (!started) return MpvHlsApplyResult.rejected();
-        MpvPlayer.AutoHlsBitrateResult option = mpv.applyAutoHlsBitrate(
+        MpvPlayback.AutoHlsBitrateResult option = mpv.applyAutoHlsBitrate(
                 playbackTrace.current(), decision.targetOption());
         boolean reloadStarted = option.accepted()
                 && restartMpvHlsVariant(decision);
@@ -8207,10 +8205,10 @@ public void resetTrack(int type) {
     }
 
     private void logMpvFrameTiming(long now) {
-        if (!SpiderDebug.isEnabled() || !(engine instanceof MpvPlayerEngine mpv)) return;
+        if (!SpiderDebug.isEnabled() || !(engine instanceof MpvEngineControl mpv)) return;
         if (now - lastMpvFrameTimingLogMs < MPV_FRAME_TIMING_LOG_INTERVAL_MS) return;
         lastMpvFrameTimingLogMs = now;
-        MpvPlayer.FrameTimingSnapshot timing = mpv.getFrameTimingSnapshot();
+        MpvPlayback.FrameTimingSnapshot timing = mpv.getFrameTimingSnapshot();
         PlaybackTrace.log("mpv-frame-timing", playbackTrace.current(),
                 "dec=%d out=%d mistimed=%d delayed=%d avSyncMs=%d contentFps=%.3f displayFps=%.3f direct=%s observed=%s",
                 timing.decoderDroppedFrames(),
@@ -8577,7 +8575,7 @@ public void resetTrack(int type) {
         if (tracks == null) return;
         boolean hasVideo = tracks.containsType(C.TRACK_TYPE_VIDEO);
         boolean hasAudio = tracks.containsType(C.TRACK_TYPE_AUDIO);
-        boolean videoSubmitted = engine instanceof MpvPlayerEngine mpv
+        boolean videoSubmitted = engine instanceof MpvEngineControl mpv
                 && mpv.hasSubmittedVideoFrame();
         PlaybackStartupPolicy.Completion completion = PlaybackStartupPolicy.resolve(ready, videoSubmitted, hasVideo, hasAudio);
         if (completion == PlaybackStartupPolicy.Completion.FIRST_FRAME) {
@@ -8590,7 +8588,7 @@ public void resetTrack(int type) {
     }
 
     private void completeMpvDirectFirstFrame(int state) {
-        if (!(engine instanceof MpvPlayerEngine mpv) || !mpv.hasSubmittedVideoFrame()) return;
+        if (!(engine instanceof MpvEngineControl mpv) || !mpv.hasSubmittedVideoFrame()) return;
         if (!MpvAutoOutputPolicy.canRevealDirectFrame(
                 MpvPerformanceSetting.getOutputMode() == MpvPerformanceSetting.OUTPUT_AUTO,
                 mpvAutoOutputEvaluated,
@@ -8725,8 +8723,8 @@ public void resetTrack(int type) {
                 "failed_actions", snapshot.failedActions(),
                 PlaybackAutoContext.ValueSource.PLAYER_MANAGER,
                 PlaybackAutoContext.Confidence.HIGH));
-        if (engine instanceof MpvPlayerEngine mpv) {
-            MpvPlayer.AutoHlsRuntimeSnapshot runtime =
+        if (engine instanceof MpvEngineControl mpv) {
+            MpvPlayback.AutoHlsRuntimeSnapshot runtime =
                     mpv.getAutoHlsRuntimeSnapshot();
             inputs.add(PlaybackTelemetry.DecisionInput.number(
                     "native_readbacks", runtime.observedCount(),
@@ -8748,7 +8746,7 @@ public void resetTrack(int type) {
     }
 
     private boolean recoverMpvHlsVariantError() {
-        if (!(engine instanceof MpvPlayerEngine mpv)
+        if (!(engine instanceof MpvEngineControl mpv)
                 || !playbackAutoSession.active()) return false;
         MpvHlsVariantController.Decision decision =
                 mpvHlsVariantController.requestRollbackOnError(
@@ -8994,7 +8992,7 @@ public void resetTrack(int type) {
             if (!tracks.isEmpty() && !initTrack) {
                 playbackTrace.mark(PlaybackTrace.Stage.TRACKS, trackSummary(tracks));
                 restoreTrackSelection(Track.find(getKey()));
-                if (engine instanceof MpvPlayerEngine mpv) {
+                if (engine instanceof MpvEngineControl mpv) {
                     mpv.completeInitialSubtitleTrackRestore();
                 }
                 callback.onTracksChanged();

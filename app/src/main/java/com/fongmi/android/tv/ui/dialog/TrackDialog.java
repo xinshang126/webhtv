@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.ui.dialog;
 
+import com.fongmi.android.tv.BuildConfig;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.text.TextUtils;
@@ -120,10 +122,12 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
     }
 
     private boolean hasAi() {
+        if (!BuildConfig.MOBILE_FEATURES) return false;
         return !secondarySubtitle && type == C.TRACK_TYPE_TEXT && player.isVod();
     }
 
     private boolean hasRealtimeAi() {
+        if (!BuildConfig.MOBILE_FEATURES) return false;
         return !secondarySubtitle && type == C.TRACK_TYPE_TEXT && player.isExo();
     }
 
@@ -147,7 +151,7 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
         binding.recycler.setAdapter(adapter);
         binding.recycler.addItemDecoration(new SpaceItemDecoration(1, 16));
         refreshTrackList();
-        RealtimeSubtitleController.get().setListener(this);
+        if (BuildConfig.MOBILE_FEATURES) RealtimeSubtitleController.get().setListener(this);
     }
 
     @Override
@@ -201,7 +205,7 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
     @Override
     public void onDestroyView() {
         if (activeAiDialog.get() == this) activeAiDialog.clear();
-        RealtimeSubtitleController.get().setListener(null);
+        if (BuildConfig.MOBILE_FEATURES) RealtimeSubtitleController.get().setListener(null);
         super.onDestroyView();
         binding = null;
     }
@@ -307,6 +311,7 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
     }
 
     private void startRealtimeAi() {
+        if (!BuildConfig.MOBILE_FEATURES) return;
         RealtimeSubtitleController controller = RealtimeSubtitleController.get();
         if (controller.requestAudioPipeline(player)) player.rebuildAudioPipeline();
         controller.enable(player);
@@ -372,6 +377,7 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
     }
 
     private void startAiTranslation(boolean useCache) {
+        if (!BuildConfig.MOBILE_FEATURES) return;
         stopRealtimeAi();
         String playbackKey = player.getKey();
         AiTaskState state = AiTaskState.get(playbackKey);

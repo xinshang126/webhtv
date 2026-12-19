@@ -9,13 +9,12 @@ import com.fongmi.android.tv.api.loader.BaseLoader;
 import com.fongmi.android.tv.api.parser.EpgParser;
 import com.fongmi.android.tv.player.exo.MediaSourceFactory;
 import com.fongmi.android.tv.player.karaoke.KaraokeTrackRepository;
-import com.fongmi.android.tv.plugin.PluginAuditLog;
-import com.fongmi.android.tv.plugin.PluginHttpCache;
+import com.fongmi.android.tv.PlatformServices;
 import com.fongmi.android.tv.player.lyrics.LyricsRepository;
 import com.fongmi.android.tv.server.process.ApkUrlPush;
 import com.fongmi.android.tv.service.PlaybackService;
 import com.fongmi.android.tv.web.WebHomeRawAdapter;
-import com.fongmi.android.tv.web.ext.WebHomeExtensionRegistry;
+import com.fongmi.android.tv.web.ext.WebHomeExtensions;
 import com.github.catvod.crawler.DebugLogStore;
 import com.github.catvod.utils.Path;
 
@@ -356,7 +355,7 @@ public final class CacheCleanupManager {
                     : outcome(CacheRetentionManager.applyLimit(new File(cache, "karaoke_tracks"), limit,
                     retention, System::currentTimeMillis, Set.of()));
             case WEBHOME_EXT -> {
-                WebHomeExtensionRegistry.get().clear();
+                WebHomeExtensions.current().clear();
                 yield new Outcome(true, List.of());
             }
             case WEBHOME_RAW -> outcome(WebHomeRawAdapter.clearCache());
@@ -373,7 +372,7 @@ public final class CacheCleanupManager {
                     Updater.isDownloading(), ApkUrlPush.isActive(), System.currentTimeMillis());
             case DIAGNOSTIC_LOGS -> outcome(clearDiagnosticLogs());
             case PLUGIN_AUDIT -> outcome(clearPluginAudit());
-            case PLUGIN_HTTP_CACHE -> clearTree(new File(cache, PluginHttpCache.DIRECTORY));
+            case PLUGIN_HTTP_CACHE -> clearTree(new File(cache, CacheModuleRegistry.PLUGIN_HTTP_DIR));
             case LEGACY_FILES -> clearLegacyPaths(cache, mode);
             // Owner-managed and deliberately unreported: a cleanup must not guess at caches whose
             // owner is unknown, so this module is only ever measured. The full sweep is the one
@@ -459,7 +458,7 @@ public final class CacheCleanupManager {
      */
     private static boolean clearPluginAudit() {
         try {
-            PluginAuditLog.get().clear();
+            PlatformServices.EXTENSIONS.clearPluginAudit();
             return true;
         } catch (Throwable error) {
             return false;

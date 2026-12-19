@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.player.lut;
 
+import com.fongmi.android.tv.BuildConfig;
+
 import android.text.TextUtils;
 
 import com.fongmi.android.tv.App;
@@ -24,6 +26,7 @@ public class LutSetting {
     private static final Type STRING_LIST = new TypeToken<List<String>>() {}.getType();
 
     public static boolean isEnabled() {
+        if (!BuildConfig.MOBILE_FEATURES) return false;
         return Prefers.getBoolean(KEY_ENABLED);
     }
 

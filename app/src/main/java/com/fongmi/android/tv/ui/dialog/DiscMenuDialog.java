@@ -12,7 +12,7 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.FragmentActivity;
-import androidx.media3.mpvplayer.MpvPlayer;
+import androidx.media3.mpvplayer.MpvPlayback;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.viewbinding.ViewBinding;
 
@@ -26,9 +26,9 @@ public final class DiscMenuDialog extends BaseBottomSheetDialog {
     private static final String TAG = "disc-menu-controls";
 
     private DialogDiscMenuBinding binding;
-    private MpvPlayer player;
+    private MpvPlayback player;
 
-    public static void show(FragmentActivity activity, MpvPlayer player) {
+    public static void show(FragmentActivity activity, MpvPlayback player) {
         if (activity.getSupportFragmentManager().isStateSaved()
                 || activity.getSupportFragmentManager().findFragmentByTag(TAG) != null) return;
         DiscMenuDialog dialog = new DiscMenuDialog();

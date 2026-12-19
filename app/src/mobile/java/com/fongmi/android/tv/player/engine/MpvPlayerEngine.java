@@ -49,7 +49,7 @@ import java.util.function.BiConsumer;
 import is.xyz.mpv.MPVLib;
 
 @UnstableApi
-public class MpvPlayerEngine implements PlayerEngine {
+public class MpvPlayerEngine implements MpvEngineControl {
 
     static final String DV7_PRESERVE = "preserve";
     static final String DV7_P81 = "p81";

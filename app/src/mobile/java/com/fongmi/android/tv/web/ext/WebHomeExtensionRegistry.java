@@ -27,7 +27,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-public class WebHomeExtensionRegistry {
+public class WebHomeExtensionRegistry implements WebHomeExtensions {
 
     private static final WebHomeExtensionRegistry INSTANCE = new WebHomeExtensionRegistry();
     private static final String PREF_ENABLED = "web_home_ext_enabled_";
@@ -154,6 +154,14 @@ public class WebHomeExtensionRegistry {
         SharedPreferences prefers = Prefers.getPrefers();
         String key = prefKey(extension.getId());
         return prefers.contains(key) ? prefers.getBoolean(key, extension.isDefaultEnabled()) : extension.isDefaultEnabled();
+    }
+
+    @Override
+    public void describe(com.google.gson.JsonObject result) {
+        Snapshot state = snapshot();
+        result.addProperty("enabled", state.enabled);
+        result.addProperty("matched", state.matchedCount);
+        result.addProperty("ready", state.readyCount);
     }
 
     public Snapshot snapshot() {

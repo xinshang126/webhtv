@@ -94,7 +94,7 @@ import java.util.function.BiConsumer;
 import is.xyz.mpv.MPVLib;
 
 @UnstableApi
-public final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, MPVLib.LogObserver {
+public final class MpvPlayer extends SimpleBasePlayer implements MpvPlayback, MPVLib.EventObserver, MPVLib.LogObserver {
 
     private static final String TAG = "TV-mpv";
     private static final String SIZE_TAG = "MPV_SIZE";
@@ -137,16 +137,6 @@ public final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObs
     private static final AtomicLong NATIVE_REQUEST_IDS = new AtomicLong(1);
     @Nullable
     private static MpvPlayer nativeContextOwner;
-
-    public static final String ERROR_HLS_PLAYBACK_FAILED = "MPV_HLS_PLAYBACK_FAILED";
-    public static final String ERROR_LOAD_FAILED = "MPV_LOAD_FAILED";
-    public static final String ERROR_NETWORK_FAILED = "MPV_NETWORK_FAILED";
-    public static final String ERROR_DRM_UNSUPPORTED = "MPV_DRM_UNSUPPORTED";
-    public static final String ERROR_UNEXPECTED_IMAGE = "MPV_UNEXPECTED_IMAGE";
-    public static final String ERROR_NO_AV_DATA = "MPV_NO_AV_DATA";
-    public static final String ERROR_INVALID_MEDIA_DATA = "MPV_INVALID_MEDIA_DATA";
-    public static final String ERROR_DECODE_FAILED = "MPV_DECODE_FAILED";
-    public static final String ERROR_VIDEO_OUTPUT_FAILED = "MPV_VIDEO_OUTPUT_FAILED";
 
     private static final Commands COMMANDS = new Commands.Builder()
             .add(COMMAND_PLAY_PAUSE)
@@ -1151,144 +1141,6 @@ public final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObs
                 proxy.preloadTasks());
     }
 
-    public enum AutoCacheBaselineResult {
-        REJECTED("rejected", false, false),
-        STAGED("staged", true, true),
-        APPLIED("applied", true, false),
-        FAILED("failed", false, false);
-
-        private final String label;
-        private final boolean accepted;
-        private final boolean staged;
-
-        AutoCacheBaselineResult(String label, boolean accepted, boolean staged) {
-            this.label = label;
-            this.accepted = accepted;
-            this.staged = staged;
-        }
-
-        public String label() {
-            return label;
-        }
-
-        public boolean accepted() {
-            return accepted;
-        }
-
-        public boolean staged() {
-            return staged;
-        }
-    }
-
-    public enum AutoHlsBitrateResult {
-        REJECTED("rejected", false, false),
-        STAGED("staged", true, true),
-        APPLIED("applied", true, false),
-        FAILED("failed", false, false);
-
-        private final String label;
-        private final boolean accepted;
-        private final boolean staged;
-
-        AutoHlsBitrateResult(String label, boolean accepted, boolean staged) {
-            this.label = label;
-            this.accepted = accepted;
-            this.staged = staged;
-        }
-
-        public String label() {
-            return label;
-        }
-
-        public boolean accepted() {
-            return accepted;
-        }
-
-        public boolean staged() {
-            return staged;
-        }
-    }
-
-    public record HlsVariant(
-            long bandwidthBitsPerSecond,
-            long averageBandwidthBitsPerSecond,
-            int width,
-            int height) {
-
-        public HlsVariant {
-            bandwidthBitsPerSecond = Math.max(0, bandwidthBitsPerSecond);
-            averageBandwidthBitsPerSecond = Math.max(0,
-                    averageBandwidthBitsPerSecond);
-            width = Math.max(0, width);
-            height = Math.max(0, height);
-        }
-
-        public long selectionBitsPerSecond() {
-            return bandwidthBitsPerSecond > 0
-                    ? bandwidthBitsPerSecond : averageBandwidthBitsPerSecond;
-        }
-    }
-
-    public record AutoHlsRuntimeSnapshot(
-            boolean likelyHls,
-            List<HlsVariant> variants,
-            @Nullable HlsVariant selectedVariant,
-            long rawInputBitsPerSecond,
-            boolean rawInputRateUsable,
-            boolean underrun,
-            long underrunCount,
-            String stagedOption,
-            String acceptedOption,
-            long observedBitsPerSecond,
-            int observedCount) {
-
-        public AutoHlsRuntimeSnapshot {
-            variants = variants == null ? List.of() : List.copyOf(variants);
-            rawInputBitsPerSecond = Math.max(0, rawInputBitsPerSecond);
-            underrunCount = Math.max(0, underrunCount);
-            stagedOption = stagedOption == null ? "" : stagedOption;
-            acceptedOption = acceptedOption == null ? "" : acceptedOption;
-            observedCount = Math.max(0, observedCount);
-        }
-    }
-
-    public record AutoHlsPreloadRuntimeSnapshot(
-            boolean preloadConfigured,
-            boolean vod,
-            long upstreamBitsPerSecond,
-            boolean throughputKnown,
-            boolean throughputFresh,
-            long throughputSampleAtElapsedMs,
-            long throughputAgeMs,
-            int acceptedThroughputSamples,
-            int rejectedThroughputSamples,
-            String lastThroughputRejectReason,
-            int foregroundRequests,
-            boolean cacheEnabled,
-            boolean cacheStorageKnown,
-            boolean cacheBudgetAvailable,
-            boolean cacheCircuitOpen,
-            long cachePhysicalBytes,
-            long cacheReservedBytes,
-            long cacheNewWriteBudgetBytes,
-            long cacheEffectiveCapacityBytes,
-            int preloadTasks) {
-
-        public AutoHlsPreloadRuntimeSnapshot {
-            upstreamBitsPerSecond = Math.max(0, upstreamBitsPerSecond);
-            acceptedThroughputSamples = Math.max(0, acceptedThroughputSamples);
-            rejectedThroughputSamples = Math.max(0, rejectedThroughputSamples);
-            lastThroughputRejectReason = lastThroughputRejectReason == null
-                    ? "none" : lastThroughputRejectReason;
-            foregroundRequests = Math.max(0, foregroundRequests);
-            cachePhysicalBytes = Math.max(0, cachePhysicalBytes);
-            cacheReservedBytes = Math.max(0, cacheReservedBytes);
-            cacheNewWriteBudgetBytes = Math.max(0, cacheNewWriteBudgetBytes);
-            cacheEffectiveCapacityBytes = Math.max(0, cacheEffectiveCapacityBytes);
-            preloadTasks = Math.max(0, preloadTasks);
-        }
-    }
-
     /** Observer-only cache snapshot for UI diagnostics and periodic telemetry. */
     public PlayerCacheState getCacheState() {
         return buildCacheState();
@@ -1447,17 +1299,6 @@ public final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObs
                 getObservedContentFrameRate(),
                 displayFps > 0 && Double.isFinite(displayFps) ? displayFps : 0,
                 observedDroppedFrames);
-    }
-
-    public record FrameTimingSnapshot(
-            long decoderDroppedFrames,
-            long outputDroppedFrames,
-            long mistimedFrames,
-            long delayedFrames,
-            double avSyncSeconds,
-            float contentFrameRate,
-            double displayFrameRate,
-            boolean observed) {
     }
 
     public float getObservedContentFrameRate() {
@@ -5547,7 +5388,6 @@ public final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObs
             return fallback;
         }
     }
-
 
     private double doubleValue(@Nullable Object value, double fallback) {
         if (!(value instanceof Number number)) return fallback;

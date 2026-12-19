@@ -1,5 +1,6 @@
 package com.fongmi.android.tv.setting;
 
+
 import android.content.SharedPreferences;
 
 import com.fongmi.android.tv.server.proxy.ProxyDomainRuleSet;

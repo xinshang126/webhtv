@@ -9,7 +9,6 @@ import android.view.View;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.R;
-import com.fongmi.android.tv.Updater;
 import com.fongmi.android.tv.api.config.LiveConfig;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.api.config.WallConfig;
@@ -27,7 +26,6 @@ import com.fongmi.android.tv.impl.LiveListener;
 import com.fongmi.android.tv.impl.SiteListener;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.ui.base.BaseActivity;
-import com.fongmi.android.tv.ui.dialog.AboutDialog;
 import com.fongmi.android.tv.ui.dialog.AppearanceDialog;
 import com.fongmi.android.tv.ui.dialog.DohDialog;
 import com.fongmi.android.tv.ui.dialog.HistoryDialog;
@@ -130,7 +128,6 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
         mBinding.backup.setOnClickListener(this::onBackup);
         mBinding.enhance.setOnClickListener(this::onEnhance);
         mBinding.tmdb.setOnClickListener(this::onTmdb);
-        mBinding.ai.setOnClickListener(this::onAi);
         mBinding.ad.setOnClickListener(this::onAd);
         mBinding.player.setOnClickListener(this::onPlayer);
         mBinding.danmaku.setOnClickListener(this::onDanmaku);
@@ -138,7 +135,6 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
         mBinding.appearance.setOnClickListener(this::onAppearance);
         mBinding.personal.setOnClickListener(this::onPersonal);
         mBinding.restore.setOnClickListener(this::onRestore);
-        mBinding.version.setOnClickListener(this::onVersion);
         mBinding.vodHome.setOnClickListener(this::onVodHome);
         mBinding.liveHome.setOnClickListener(this::onLiveHome);
         mBinding.incognito.setOnClickListener(this::setIncognito);
@@ -251,10 +247,6 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
         SettingTmdbActivity.start(this);
     }
 
-    private void onAi(View view) {
-        SettingAiActivity.start(this);
-    }
-
     private void onAd(View view) {
         SettingAdActivity.start(this);
     }
@@ -273,10 +265,6 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
 
     private void onPersonal(View view) {
         SettingPersonalActivity.start(this);
-    }
-
-    private void onVersion(View view) {
-        AboutDialog.show(this, () -> Updater.create().force().start(this));
     }
 
     private void setWallDefault(View view) {

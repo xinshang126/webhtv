@@ -1,5 +1,8 @@
 package com.fongmi.android.tv.utils;
 
+import com.fongmi.android.tv.BuildConfig;
+import com.fongmi.android.tv.PlatformServices;
+
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.api.config.LiveConfig;
 import com.fongmi.android.tv.api.config.VodConfig;
@@ -28,6 +31,13 @@ import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 public final class AppBackup {
+
+    public interface LoginArchive {
+        File getFile();
+        int getCount();
+        void delete();
+    }
+
 
     public static final String PREFIX = "bak-";
     public static final String SUFFIX = ".zip";
@@ -107,7 +117,7 @@ public final class AppBackup {
 
     public static synchronized CreateResult create(File target, Progress progress) throws IOException {
         SyncFiles.Archive shared = null;
-        LoginStateSync.Archive login = null;
+        LoginArchive login = null;
         try {
             notifyProgress(progress, "整理数据库和设置", 5, 0, 0);
             Backup backup = Backup.create();
@@ -130,7 +140,7 @@ public final class AppBackup {
             }
             notifyProgress(progress, "整理登录态和云盘凭据", 30, shared == null ? 0 : shared.getZipSize(), 0);
             try {
-                login = LoginStateSync.createArchive();
+                login = PlatformServices.EXTENSIONS.createLoginArchive();
             } catch (Throwable e) {
                 login = null;
                 appendWarning(warning, "登录态和云盘凭据未写入备份");
@@ -192,7 +202,7 @@ public final class AppBackup {
                         manifestJson = new String(readEntry(input, buffer), StandardCharsets.UTF_8);
                     } else if (SHARED.equals(name)) {
                         shared = extractTemp(input, "webhtv-shared-restore-", buffer);
-                    } else if (LOGIN.equals(name)) {
+                    } else if (BuildConfig.MOBILE_FEATURES && LOGIN.equals(name)) {
                         login = extractTemp(input, "webhtv-login-restore-", buffer);
                     } else if (name.startsWith(APP_FILES)) {
                         String relative = safe(name.substring(APP_FILES.length()));
@@ -230,7 +240,7 @@ public final class AppBackup {
             notifyProgress(progress, "恢复登录态和云盘凭据", 70, sourceSize, sourceSize);
             int loginFiles = 0;
             try {
-                loginFiles = login == null ? 0 : LoginStateSync.restoreArchive(login);
+                loginFiles = login == null ? 0 : PlatformServices.EXTENSIONS.restoreLoginArchive(login);
             } catch (Throwable e) {
                 appendWarning(restoreWarning, "登录态和云盘凭据未能完整恢复");
                 SpiderDebug.log("backup", "login restore warning error=%s", e.getMessage());
@@ -276,7 +286,7 @@ public final class AppBackup {
         Backup.refreshWebHomeExtensions();
     }
 
-    private static String manifest(SyncFiles.Archive shared, LoginStateSync.Archive login, int customCspSourceFiles, int customCspFiles, int webHomeExtensionPrefs, int webHomeExtensionSources, String warning) {
+    private static String manifest(SyncFiles.Archive shared, LoginArchive login, int customCspSourceFiles, int customCspFiles, int webHomeExtensionPrefs, int webHomeExtensionSources, String warning) {
         JsonObject object = new JsonObject();
         object.addProperty("app", "WebHTV");
         object.addProperty("version", 3);

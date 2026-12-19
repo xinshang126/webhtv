@@ -115,6 +115,7 @@ public class Updater implements UpdateTransfer.Callback, UpdateListener {
     }
 
     public void start(FragmentActivity activity) {
+        if (!BuildConfig.MOBILE_FEATURES) return;
         bind(activity);
         boolean forceCheck = force;
         force = false;

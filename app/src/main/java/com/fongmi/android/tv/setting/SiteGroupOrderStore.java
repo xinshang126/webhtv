@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.setting;
 
+import com.fongmi.android.tv.BuildConfig;
+
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.github.catvod.utils.Prefers;
@@ -22,16 +24,19 @@ public final class SiteGroupOrderStore {
     }
 
     public static List<String> sort(List<String> groups) {
+        if (!BuildConfig.MOBILE_FEATURES) return groups;
         return order(groups, load());
     }
 
     public static void save(List<String> allGroups, List<String> visibleGroups) {
+        if (!BuildConfig.MOBILE_FEATURES) return;
         List<String> fullOrder = sort(allGroups);
         List<String> merged = mergeVisibleOrder(fullOrder, visibleGroups);
         Prefers.put(key(), App.gson().toJson(merged));
     }
 
     public static boolean move(List<String> groups, String group, int direction) {
+        if (!BuildConfig.MOBILE_FEATURES) return false;
         if (groups == null || group == null || (direction != -1 && direction != 1)) return false;
         int from = groups.indexOf(group);
         int to = from + direction;

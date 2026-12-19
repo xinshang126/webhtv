@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.playback;
 
+import com.fongmi.android.tv.BuildConfig;
+
 import android.content.Context;
 
 import com.fongmi.android.tv.R;
@@ -14,6 +16,7 @@ public final class ViewingRecordSyncStore {
     }
 
     public static boolean isEnabled() {
+        if (!BuildConfig.MOBILE_FEATURES) return false;
         return Prefers.getBoolean(KEY_ENABLED, true);
     }
 

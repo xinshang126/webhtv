@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.content;
 
+import com.fongmi.android.tv.BuildConfig;
+
 import android.app.Activity;
 import android.os.Handler;
 import android.os.Looper;
@@ -15,7 +17,7 @@ import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.theme.WebHtvAlertDialogBuilder;
-import com.fongmi.android.tv.ui.web.GameWebActivity;
+import com.fongmi.android.tv.PlatformServices;
 import com.github.catvod.net.OkHttp;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -45,20 +47,7 @@ public final class ActionCardHelper {
     /** 点击动作卡片入口：siteKey 为站点 key，actionJson 为卡片 vod_id JSON 或原生 action 字段内容。 */
     public static void handleAction(Activity activity, String siteKey, String actionJson) {
         if (activity == null || TextUtils.isEmpty(actionJson)) return;
-        // 实验室：自包含 browser 动作卡（vod_id 直接携带 type:browser + url，如 小游戏.js、
-        // 资源管理.py 的游戏大厅/书签卡）本地直接执行，不经 spider.action() 回传——
-        // JS 爬虫未实现 action()，回传只会得到 null（表现为「动作无响应」）。
-        JsonObject self = GameContentHandler.browserAction(actionJson);
-        if (self != null) {
-            String url = normalizeUrl(GameContentHandler.urlOf(self));
-            if (!GameContentHandler.isWebUrl(url)) {
-                Toast.makeText(activity, "网页地址无效", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            GameWebActivity.start(activity, url, GameContentHandler.titleOf(self, ""),
-                    null, GameContentHandler.headersOf(self));
-            return;
-        }
+        if (PlatformServices.EXTENSIONS.handleBrowserAction(activity, actionJson)) return;
         // 实验室：自包含 input 动作卡（vod_id 携带 type:input + title/tip/value，如 资源管理.py 的
         // 访问网址/添加书签/重命名卡）本地直接弹输入框，确认后带用户输入回传 spider——
         // 卡片自带 value 仅是预填值，若先回传会被 py 端误当作用户输入处理（重命名卡直接报同名错误）。
@@ -79,7 +68,7 @@ public final class ActionCardHelper {
     }
 
     /** 补全协议头：裸域名（如 baidu.com）按 https:// 处理，对齐 py 端 _open_url_action。 */
-    private static String normalizeUrl(String url) {
+    public static String normalizeUrl(String url) {
         String u = url == null ? "" : url.trim();
         if (!u.isEmpty() && !u.startsWith("http://") && !u.startsWith("https://")) u = "https://" + u;
         return u;
@@ -124,12 +113,13 @@ public final class ActionCardHelper {
         // 1. browser 动作：开内置 WebView（兼容顶层与嵌套 action 变体）
         JsonObject browser = browserAction(obj);
         if (browser != null) {
+            if (!BuildConfig.MOBILE_FEATURES) return;
             String url = normalizeUrl(stringOf(browser, "url"));
-            if (!GameContentHandler.isWebUrl(url)) {
+            if (!PlatformServices.EXTENSIONS.isBrowserUrl(url)) {
                 Toast.makeText(activity, "网页地址无效", Toast.LENGTH_SHORT).show();
                 return;
             }
-            GameWebActivity.start(activity, url, stringOf(browser, "title"), null, null);
+            PlatformServices.EXTENSIONS.openBrowser(activity, url, stringOf(browser, "title"));
             return;
         }
         // 2. input 动作：弹输入框，输入后带 value 回传（链式输入）

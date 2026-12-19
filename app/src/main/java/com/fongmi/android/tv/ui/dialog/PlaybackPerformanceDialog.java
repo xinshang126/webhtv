@@ -47,7 +47,7 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.textview.MaterialTextView;
 
-import is.xyz.mpv.MPVLib;
+import com.fongmi.android.tv.player.engine.MpvSupport;
 
 public final class PlaybackPerformanceDialog extends DialogFragment {
 
@@ -969,7 +969,7 @@ public final class PlaybackPerformanceDialog extends DialogFragment {
     }
 
     private boolean isMpvVulkanAvailable() {
-        return MPVLib.isVulkanRendererAvailable(App.get());
+        return MpvSupport.isVulkanRendererAvailable(App.get());
     }
 
     private String onOff(boolean value) {

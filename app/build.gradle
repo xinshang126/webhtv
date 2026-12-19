@@ -11,6 +11,7 @@ if (localPropsFile.exists()) {
 }
 def hasReleaseSigning = localProps['storeFile'] && localProps['keyAlias'] && localProps['storePassword']
 def releaseKeyPassword = localProps['keyPassword'] ?: localProps['storePassword']
+def tvKeyDirectory = providers.environmentVariable("JKTV_SIGNING_DIR").orNull ?: localProps['jktvSigningDir']
 def fastRelease = (project.findProperty('fastRelease') ?: 'false').toString().toBoolean()
 def buildTimestamp = new Date().format('yyyyMMddHHmm', TimeZone.getTimeZone('Asia/Shanghai'))
 def buildTime = fastRelease ? "fast-${buildTimestamp}" : buildTimestamp
@@ -62,12 +63,30 @@ android {
 
     flavorDimensions = ["mode", "abi"]
 
+    signingConfigs {
+        if (tvKeyDirectory) {
+            jktv {
+                storeFile new File(tvKeyDirectory, 'tv.p12')
+                storeType 'PKCS12'
+                keyAlias 'jktv-tv'
+                storePassword new File(tvKeyDirectory, 'store.pass').getText('UTF-8').trim()
+                keyPassword storePassword
+            }
+        }
+    }
+
     productFlavors {
         leanback {
             dimension "mode"
+            applicationId "com.X.tv"
+            if (tvKeyDirectory) signingConfig = signingConfigs.jktv
+            buildConfigField "boolean", "MOBILE_FEATURES", "false"
         }
         mobile {
             dimension "mode"
+            signingConfig = signingConfigs.debug
+            buildConfigField "boolean", "MOBILE_FEATURES", "true"
+            proguardFile "src/mobile/mpv.pro"
         }
         arm64_v8a {
             dimension "abi"
@@ -104,10 +123,14 @@ android {
     }
 
     buildTypes {
+        // The TV flavor must never fall back to the upstream key or the shared debug keystore.
+        debug {
+            signingConfig = null
+        }
         release {
             minifyEnabled = !fastRelease
             shrinkResources = !fastRelease
-            signingConfig = hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
+            signingConfig = null
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro', 'proguard-rules-media.pro'
         }
     }
@@ -152,6 +175,9 @@ androidComponents {
         def flavors = variant.productFlavors.collectEntries { [(it.first): it.second] }
         def mode = flavors['mode'] ?: 'mode'
         def abi = flavors['abi'] ?: 'abi'
+        if (mode == 'mobile' && hasReleaseSigning) {
+            variant.signingConfig.setConfig(android.signingConfigs.release)
+        }
         variant.outputs.each { output ->
             output.outputFileName.set("${mode}-${abi}${apkSuffix}.apk")
         }
@@ -191,7 +217,7 @@ dependencies {
     implementation libs.eventbus
     implementation libs.flexbox
     implementation libs.tukaani.xz
-    implementation libs.jgit
+    mobileImplementation libs.jgit
     implementation libs.lottie
     implementation libs.material
     implementation libs.materialdesigncolors

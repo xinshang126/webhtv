@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.setting;
 
+import com.fongmi.android.tv.BuildConfig;
+
 import android.text.TextUtils;
 
 import com.fongmi.android.tv.bean.GroupRule;
@@ -57,6 +59,7 @@ public final class GroupRuleConfig {
     }
 
     public static List<GroupRule> activeRules() {
+        if (!BuildConfig.MOBILE_FEATURES) return List.of();
         List<GroupRule> cached = cachedActive;
         if (cached != null) return cached;
         synchronized (GroupRuleConfig.class) {

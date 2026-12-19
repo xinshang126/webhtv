@@ -99,7 +99,7 @@ public class OriginSessionService extends Service {
                 send(reply, request, OriginSessionContract.UNAVAILABLE, OriginSessionContract.CONFIG_MISSING, "original config missing", null);
                 return;
             }
-            com.fongmi.android.tv.setting.ProxySetting.apply();
+            com.fongmi.android.tv.PlatformServices.EXTENSIONS.applyProxyRules();
             OriginMediaRelay.Endpoint endpoint = OriginMediaRelay.begin(leaseId);
             proxyPort = endpoint.port;
             Proxy.set(proxyPort);

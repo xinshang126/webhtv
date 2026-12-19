@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.ui.player;
 
+import com.fongmi.android.tv.BuildConfig;
+
 import com.fongmi.android.tv.player.PlayerManager;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.ui.controller.VodPlayerControlController;
@@ -81,7 +83,8 @@ public class VodPlayerUiController {
         chrome.speed.setOnClickListener(view -> host.changeSpeed());
         chrome.speed.setOnLongClickListener(view -> host.resetSpeed());
         chrome.scale.setOnClickListener(view -> host.cycleScale());
-        chrome.lut.setOnClickListener(view -> host.showLut());
+        if (BuildConfig.MOBILE_FEATURES) chrome.lut.setOnClickListener(view -> host.showLut());
+        else chrome.lut.setVisibility(android.view.View.GONE);
         chrome.refresh.setOnClickListener(view -> host.refreshPlayback());
         chrome.changeSource.setOnClickListener(view -> host.changeSource());
         chrome.changeSource.setOnLongClickListener(view -> host.openSourceSearch());
