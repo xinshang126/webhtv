@@ -15,8 +15,6 @@ import com.fongmi.android.tv.utils.ResUtil;
 import com.github.catvod.utils.Path;
 
 import java.io.File;
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 public class FileActivity extends BaseActivity implements FileAdapter.OnClickListener {
@@ -83,11 +81,7 @@ public class FileActivity extends BaseActivity implements FileAdapter.OnClickLis
     }
 
     private List<File> list(File dir) {
-        if (!selectDir) return Path.list(dir);
-        File[] files = dir.listFiles(File::isDirectory);
-        if (files == null) return new ArrayList<>();
-        Path.sort(files);
-        return Arrays.asList(files);
+        return FilePickerEntries.list(dir, selectDir);
     }
 
     @Override
