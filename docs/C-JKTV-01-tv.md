@@ -27,3 +27,9 @@ TV 安装标识固定为 \`com.X.tv\`，大写 X。Java namespace 与原仓保�
 运行 `python3 scripts/verify_jktv_tv.py` 检查入口、资源、清单和保留路由。脚本也接受 TV APK 路径，用于实际包内资源检查。运行 TvKernelTest 检查内核顺序、持久化 ID 和回退。原仓的源码路径断言和整套设备回归需要分开核对。
 
 检查点脚本提示受保护二进制路径变更。逐项比对基线与新目录，两个 ABI 下共 33 个文件的 Git 对象及模式一致。EXO、IJK、系统引擎文件、普通 Proxy 和 M3u8 处理器的 Git 对象也与基线一致。
+
+## 分支编译
+
+`codex/jktv-tv` 上的构建相关文件变更会触发 `JKTV TV build`。只构建电视版 ARM64 调试包，不走原仓发布流程。工作流检查实际 APK 的包名、WebHome 资源和被裁剪的库，再上传保留 7 天的构建产物。
+
+未配置专用签名时，产物名带 `-unsigned`，需要使用原来的 TV 专用密钥签名后才能安装。要在 GitHub 直接生成可安装包，仓库 Actions Secrets 需要同时设置 `JKTV_TV_P12_BASE64` 与 `JKTV_TV_STORE_PASSWORD`。只设置其中一项或证书指纹不匹配时，工作流失败并停止上传。后续升级须沿用同一把密钥。
