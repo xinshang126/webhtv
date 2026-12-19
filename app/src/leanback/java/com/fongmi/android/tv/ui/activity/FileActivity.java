@@ -10,6 +10,7 @@ import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.ActivityFileBinding;
 import com.fongmi.android.tv.ui.adapter.FileAdapter;
 import com.fongmi.android.tv.ui.base.BaseActivity;
+import com.fongmi.android.tv.utils.LocalFileEntries;
 import com.fongmi.android.tv.utils.PermissionUtil;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.github.catvod.utils.Path;
@@ -81,7 +82,7 @@ public class FileActivity extends BaseActivity implements FileAdapter.OnClickLis
     }
 
     private List<File> list(File dir) {
-        return FilePickerEntries.list(dir, selectDir);
+        return LocalFileEntries.list(dir, selectDir);
     }
 
     @Override

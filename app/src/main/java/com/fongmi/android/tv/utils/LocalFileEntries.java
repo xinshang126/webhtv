@@ -1,4 +1,4 @@
-package com.fongmi.android.tv.ui.activity;
+package com.fongmi.android.tv.utils;
 
 import com.github.catvod.utils.Path;
 
@@ -11,10 +11,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-final class FilePickerEntries {
-    private FilePickerEntries() {}
+public final class LocalFileEntries {
+    private LocalFileEntries() {}
 
-    static List<File> list(File directory, boolean directoriesOnly) {
+    public static List<File> list(File directory, boolean directoriesOnly) {
         List<File> entries = new ArrayList<>();
         // File.listFiles() can abort inside NewStringUTF before a Java filter or catch can run.
         try (DirectoryStream<java.nio.file.Path> stream = Files.newDirectoryStream(directory.toPath())) {

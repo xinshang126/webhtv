@@ -8,6 +8,7 @@ import com.fongmi.android.tv.server.Nano;
 import com.fongmi.android.tv.server.impl.Process;
 import com.fongmi.android.tv.utils.FileUtil;
 import com.fongmi.android.tv.utils.Formatters;
+import com.fongmi.android.tv.utils.LocalFileEntries;
 import com.github.catvod.utils.Path;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -89,7 +90,7 @@ public class Local implements Process {
         File rootDir = Path.root();
         String rootPath = rootDir.getAbsolutePath();
         JsonArray files = new JsonArray();
-        for (File file : Path.list(dir)) {
+        for (File file : LocalFileEntries.list(dir, false)) {
             JsonObject obj = new JsonObject();
             obj.addProperty("name", file.getName());
             obj.addProperty("path", relativeTo(file, rootPath));

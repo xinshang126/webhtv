@@ -47,9 +47,22 @@ public class UrlUtil {
         String scheme = scheme(url);
         String path = null;
         if ("assets".equals(scheme)) path = "/";
-        else if ("file".equals(scheme)) path = "/file/";
-        else if ("proxy".equals(scheme)) path = "/proxy?";
+        else if ("file".equals(scheme)) {
+            path = "/file/";
+            url = escapeFilePathPlus(url);
+        } else if ("proxy".equals(scheme)) path = "/proxy?";
         return path != null ? url.replace(scheme + "://", Server.get().getAddress(path)) : GithubProxy.apply(url);
+    }
+
+    // NanoHTTPD decodes '+' as a space. Escape literal plus signs only on the way to /file/.
+    static String escapeFilePathPlus(String url) {
+        if (url.indexOf('+') < 0) return url;
+        int end = url.length();
+        int query = url.indexOf('?');
+        int fragment = url.indexOf('#');
+        if (query >= 0) end = query;
+        if (fragment >= 0) end = Math.min(end, fragment);
+        return url.substring(0, end).replace("+", "%2B") + url.substring(end);
     }
 
     public static String getName(String url) {
