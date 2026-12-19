@@ -2,6 +2,7 @@ package com.fongmi.android.tv.content;
 
 import android.app.Activity;
 import android.text.TextUtils;
+import android.widget.Toast;
 
 import com.fongmi.android.tv.bean.Episode;
 import com.fongmi.android.tv.bean.Result;

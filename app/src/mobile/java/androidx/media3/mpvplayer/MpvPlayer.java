@@ -486,7 +486,7 @@ public final class MpvPlayer extends SimpleBasePlayer implements MpvPlayback, MP
     }
 
     @Override
-    protected State getState() {
+    protected SimpleBasePlayer.State getState() {
         int state = playbackState;
         MediaItem currentItem = mediaItem;
         if (currentItem == null && state != Player.STATE_IDLE && state != Player.STATE_ENDED) {
@@ -495,7 +495,7 @@ public final class MpvPlayer extends SimpleBasePlayer implements MpvPlayback, MP
         }
         boolean firstFrameEvent = newlyRenderedFirstFrame;
         newlyRenderedFirstFrame = false;
-        State.Builder builder = new State.Builder()
+        SimpleBasePlayer.State.Builder builder = new SimpleBasePlayer.State.Builder()
                 .setAvailableCommands(COMMANDS)
                 .setPlayWhenReady(playWhenReady, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
                 .setPlaybackState(state)
